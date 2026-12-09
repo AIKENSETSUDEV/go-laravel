@@ -19,16 +19,18 @@ func TestRegistrationCreatesAnAuthenticatedUser(t *testing.T) {
 		"password_confirmation": "secret123",
 	}).
 		AssertOK().
-		AssertJSONPath("user.email", "taylor@example.com")
+		AssertJSONPath("user.email", "taylor@example.com").
+		AssertJSONPath("user.role", "user")
 
 	client.AssertDatabaseHas("users", db.Values{
 		"name":  "Taylor",
 		"email": "taylor@example.com",
+		"role":  "user",
 	})
 
 	client.Get("/dashboard").
 		AssertOK().
-		AssertInertia("Dashboard").
+		AssertInertia("Dashboard/User").
 		AssertProp("user.name", "Taylor").
 		AssertPropMissing("user.password")
 
@@ -39,7 +41,7 @@ func TestRegistrationCreatesAnAuthenticatedUser(t *testing.T) {
 		"email":    "taylor@example.com",
 		"password": "secret123",
 	}).AssertOK()
-	client.Get("/dashboard").AssertInertia("Dashboard").AssertProp("user.name", "Taylor")
+	client.Get("/dashboard").AssertInertia("Dashboard/User").AssertProp("user.name", "Taylor")
 }
 
 func TestGuestAuthenticationPagesRender(t *testing.T) {
@@ -62,7 +64,7 @@ func TestLoginAuthenticatesAnExistingUser(t *testing.T) {
 
 	client.Get("/dashboard").
 		AssertOK().
-		AssertInertia("Dashboard").
+		AssertInertia("Dashboard/User").
 		AssertProp("user.name", user.Name)
 }
 

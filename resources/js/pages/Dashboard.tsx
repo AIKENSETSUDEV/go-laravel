@@ -89,6 +89,18 @@ export default function Dashboard({ user, settings }: Props) {
                             <span aria-hidden="true">⚙</span>
                             System settings
                         </Link>
+                        <Link
+                            href="/admin/users"
+                            className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/5 hover:text-white"
+                        >
+                            Users
+                        </Link>
+                        <Link
+                            href="/admin/roles"
+                            className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/5 hover:text-white"
+                        >
+                            Roles
+                        </Link>
                     </nav>
 
                     <div className="mt-auto hidden border-t border-white/10 p-5 lg:block">

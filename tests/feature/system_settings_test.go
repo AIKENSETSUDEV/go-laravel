@@ -8,12 +8,15 @@ import (
 	"go.laravel.com/db"
 
 	"app/database/factories"
+	userdomain "app/internal/user/domain"
 	"app/tests"
 )
 
-func TestAuthenticatedUsersCanManageSystemSettings(t *testing.T) {
+func TestSuperadminsCanManageSystemSettings(t *testing.T) {
 	client := tests.New(t)
-	user := client.Create(factories.User)
+	user := client.Create(factories.User, func(user *userdomain.User) {
+		user.Role = "superadmin"
+	})
 
 	client.ActingAs(&user).
 		Get("/dashboard").
@@ -33,7 +36,7 @@ func TestAuthenticatedUsersCanManageSystemSettings(t *testing.T) {
 		"system_name": "Acme Workspace",
 		"logo_url":    "https://example.com/logo.png",
 	})
-	page := client.Get("/dashboard").
+	page := client.ActingAs(&user).Get("/dashboard").
 		AssertInertia("Dashboard").
 		AssertProp("settings.system_name", "Acme Workspace").
 		AssertProp("settings.logo_url", "https://example.com/logo.png")
@@ -41,7 +44,7 @@ func TestAuthenticatedUsersCanManageSystemSettings(t *testing.T) {
 		ID int64 `json:"id"`
 	}]("settings").ID
 
-	client.Put(fmt.Sprintf("/system-settings/%d", settingsID), url.Values{
+	client.ActingAs(&user).Put(fmt.Sprintf("/system-settings/%d", settingsID), url.Values{
 		"system_name": {"Acme Admin"},
 		"logo_url":    {"https://example.com/admin.png"},
 	}).AssertRedirect("/dashboard")
@@ -52,7 +55,7 @@ func TestAuthenticatedUsersCanManageSystemSettings(t *testing.T) {
 		"logo_url":    "https://example.com/admin.png",
 	})
 
-	client.Delete(fmt.Sprintf("/system-settings/%d", settingsID)).
+	client.ActingAs(&user).Delete(fmt.Sprintf("/system-settings/%d", settingsID)).
 		AssertRedirect("/dashboard")
 	client.AssertDatabaseEmpty("system_settings")
 }
@@ -66,7 +69,9 @@ func TestSystemSettingsRequireAuthenticationAndValidInput(t *testing.T) {
 		"logo_url":    {"https://example.com/logo.png"},
 	}).AssertRedirect("/login")
 
-	user := client.Create(factories.User)
+	user := client.Create(factories.User, func(user *userdomain.User) {
+		user.Role = "superadmin"
+	})
 	client.ActingAs(&user).
 		Post("/system-settings", url.Values{
 			"system_name": {""},
@@ -78,7 +83,9 @@ func TestSystemSettingsRequireAuthenticationAndValidInput(t *testing.T) {
 
 func TestOnlyOneSystemSettingsRecordCanBeCreated(t *testing.T) {
 	client := tests.New(t)
-	user := client.Create(factories.User)
+	user := client.Create(factories.User, func(user *userdomain.User) {
+		user.Role = "superadmin"
+	})
 
 	client.ActingAs(&user).
 		Post("/system-settings", url.Values{
@@ -87,7 +94,7 @@ func TestOnlyOneSystemSettingsRecordCanBeCreated(t *testing.T) {
 		}).
 		AssertRedirect("/dashboard")
 
-	client.Post("/system-settings", url.Values{
+	client.ActingAs(&user).Post("/system-settings", url.Values{
 		"system_name": {"Another"},
 		"logo_url":    {"https://example.com/another.png"},
 	}).AssertInvalid("system_name")

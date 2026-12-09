@@ -11,6 +11,7 @@ import (
 	"app/resources"
 	"app/routes"
 	"app/services"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"

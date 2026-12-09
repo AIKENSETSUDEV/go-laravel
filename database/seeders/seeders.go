@@ -5,21 +5,13 @@ import (
 
 	laravel "go.laravel.com"
 
-	"app/database/factories"
-	"app/internal/user/domain"
+	"app/services"
 )
 
 var All = []laravel.Seeder{
-	{Name: "database", Run: database},
+	{Name: "superadmin", Run: superadmin},
 }
 
-func database(ctx context.Context) error {
-	// _, err := factories.User.CreateMany(ctx, 10)
-
-	_, err := factories.User.Create(ctx, func(user *domain.User) {
-		user.Name = "Test User"
-		user.Email = "test@example.com"
-	})
-
-	return err
+func superadmin(ctx context.Context) error {
+	return services.From(ctx).BootstrapSuperadmin(ctx)
 }

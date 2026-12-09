@@ -37,3 +37,47 @@ func (UserRepository) Create(ctx context.Context, user *domain.User) error {
 
 	return nil
 }
+
+func (UserRepository) Save(ctx context.Context, user *domain.User) error {
+	if err := model.Save(ctx, user); err != nil {
+		return fmt.Errorf("persist user changes: %w", err)
+	}
+
+	return nil
+}
+
+func (UserRepository) List(ctx context.Context, offset, limit int) ([]domain.User, int64, error) {
+	query := model.Query[domain.User]()
+	count, err := query.Count(ctx)
+	if err != nil {
+		return nil, 0, fmt.Errorf("count users: %w", err)
+	}
+
+	users, err := query.OrderBy("name").OrderBy("id").Offset(offset).Limit(limit).Get(ctx)
+	if err != nil {
+		return nil, 0, fmt.Errorf("query users: %w", err)
+	}
+
+	return users, int64(count), nil
+}
+
+func (UserRepository) Find(ctx context.Context, id int64) (*domain.User, error) {
+	user, err := model.Find[domain.User](ctx, id)
+	if err != nil {
+		if _, ok := errors.AsType[*db.NotFoundError](err); ok {
+			return nil, domain.ErrUserNotFound
+		}
+
+		return nil, fmt.Errorf("find user: %w", err)
+	}
+
+	return &user, nil
+}
+
+func (UserRepository) Delete(ctx context.Context, user *domain.User) error {
+	if err := model.Delete(ctx, user); err != nil {
+		return fmt.Errorf("remove user: %w", err)
+	}
+
+	return nil
+}

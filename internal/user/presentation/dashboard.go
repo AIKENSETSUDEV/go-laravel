@@ -17,6 +17,14 @@ func Dashboard(r *web.Request) *web.Response {
 		return web.Abort(http.StatusUnauthorized)
 	}
 
+	isSuperadmin, err := services.From(r).Roles.IsSuperadmin(r, user.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !isSuperadmin {
+		return inertia.Render("Dashboard/User", inertia.Props{"user": user})
+	}
+
 	settings, err := services.From(r).SystemSettings.Get(r)
 	if err != nil {
 		return web.Fail(err)

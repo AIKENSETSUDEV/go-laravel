@@ -17,6 +17,10 @@ Laravel for Go is a full-stack web framework built for ambitious applications. W
 
 Laravel is accessible, powerful, and provides tools required for large, robust applications.
 
+## Initial superadmin
+
+Set `SUPERADMIN_NAME`, `SUPERADMIN_EMAIL`, and `SUPERADMIN_PASSWORD` in `.env`, then run migrations and `laravel db:seed` (or `go run . db:seed`). The seeder creates or promotes that account to the built-in `superadmin` role. New registrations receive the `user` role; only superadmins can manage users, roles, and system settings.
+
 ## Learning Laravel
 
 Laravel for Go has extensive and thorough [documentation](https://laravel.com/go/docs), making it a breeze to get started with the framework. If you're new to Laravel for Go, start with the [installation guide](https://laravel.com/go/docs/installation).
