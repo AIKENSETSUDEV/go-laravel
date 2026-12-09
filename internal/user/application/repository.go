@@ -13,7 +13,7 @@ type UserRepository interface {
 }
 
 type AdminUserRepository interface {
-	List(context.Context, int, int) ([]domain.User, int64, error)
+	List(context.Context, int, int, string, string) ([]domain.User, int64, error)
 	Find(context.Context, int64) (*domain.User, error)
 	Delete(context.Context, *domain.User) error
 }

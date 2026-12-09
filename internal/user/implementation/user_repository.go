@@ -46,8 +46,18 @@ func (UserRepository) Save(ctx context.Context, user *domain.User) error {
 	return nil
 }
 
-func (UserRepository) List(ctx context.Context, offset, limit int) ([]domain.User, int64, error) {
+func (UserRepository) List(ctx context.Context, offset, limit int, search, role string) ([]domain.User, int64, error) {
 	query := model.Query[domain.User]()
+	if search != "" {
+		pattern := "%" + search + "%"
+		query = query.WhereGroup(func(q *model.Builder[domain.User]) *model.Builder[domain.User] {
+			return q.WhereLike("name", pattern, false).OrWhereLike("email", pattern, false)
+		})
+	}
+	if role != "" {
+		query = query.WhereEq("role", role)
+	}
+
 	count, err := query.Count(ctx)
 	if err != nil {
 		return nil, 0, fmt.Errorf("count users: %w", err)

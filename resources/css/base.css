@@ -1,0 +1,96 @@
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    overflow-x: clip;
+}
+
+html {
+    scrollbar-color: var(--color-muted) var(--color-paper);
+}
+
+body {
+    margin: 0;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    font-size: var(--text-md);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    caret-color: var(--color-accent);
+}
+
+::selection {
+    background: color-mix(in oklab, var(--color-accent) 22%, transparent);
+    color: var(--color-ink);
+}
+
+.admin-app :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
+.admin-app input:focus-visible,
+.admin-app select:focus-visible,
+.admin-app textarea:focus-visible {
+    outline-offset: -3px;
+}
+
+.admin-app {
+    min-height: 100vh;
+    background: var(--color-paper);
+    color: var(--color-ink);
+}
+
+.admin-app h1,
+.admin-app h2,
+.admin-app h3 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-synthesis: none;
+    letter-spacing: var(--tracking-display);
+    overflow-wrap: break-word;
+    min-width: 0;
+    text-wrap: balance;
+}
+
+.admin-app p {
+    margin: 0;
+    text-wrap: pretty;
+}
+
+.admin-app button,
+.admin-app input,
+.admin-app select,
+.admin-app textarea {
+    font: inherit;
+}
+
+.admin-app button:disabled,
+.admin-app [aria-disabled='true'] {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.admin-app table {
+    border-collapse: collapse;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}

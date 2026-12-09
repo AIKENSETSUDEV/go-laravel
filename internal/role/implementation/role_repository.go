@@ -22,6 +22,33 @@ func (RoleRepository) List(ctx context.Context) ([]domain.Role, error) {
 	return roles, nil
 }
 
+func (RoleRepository) ListPage(ctx context.Context, offset, limit int, search string, isSystem *bool) ([]domain.Role, int64, error) {
+	query := model.Query[domain.Role]()
+	if search != "" {
+		pattern := "%" + search + "%"
+		query = query.WhereGroup(func(q *model.Builder[domain.Role]) *model.Builder[domain.Role] {
+			return q.WhereLike("name", pattern, false).
+				OrWhereLike("slug", pattern, false).
+				OrWhereLike("description", pattern, false)
+		})
+	}
+	if isSystem != nil {
+		query = query.WhereEq("is_system", *isSystem)
+	}
+
+	count, err := query.Count(ctx)
+	if err != nil {
+		return nil, 0, fmt.Errorf("count roles: %w", err)
+	}
+
+	roles, err := query.OrderBy("name").OrderBy("id").Offset(offset).Limit(limit).Get(ctx)
+	if err != nil {
+		return nil, 0, fmt.Errorf("query roles: %w", err)
+	}
+
+	return roles, int64(count), nil
+}
+
 func (RoleRepository) Find(ctx context.Context, id int64) (*domain.Role, error) {
 	role, err := model.Find[domain.Role](ctx, id)
 	if err != nil {

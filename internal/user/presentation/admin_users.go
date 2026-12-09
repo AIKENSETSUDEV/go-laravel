@@ -15,7 +15,16 @@ import (
 )
 
 type AdminUserFilters struct {
-	Page int `json:"page"`
+	Page   int    `json:"page"`
+	Search string `json:"search"`
+	Role   string `json:"role"`
+}
+
+func (f *AdminUserFilters) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Search, rule.Max(100)),
+		rule.Field(&f.Role, rule.Max(100)),
+	)
 }
 
 type AssignRoleForm struct {
@@ -32,7 +41,7 @@ func AdminUsersIndex(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	users, err := services.From(r).UserAdmin.List(r, filters.Page)
+	users, err := services.From(r).UserAdmin.List(r, filters.Page, filters.Search, filters.Role)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -15,6 +15,19 @@ import (
 	"app/services"
 )
 
+type RoleFilters struct {
+	Page   int    `json:"page"`
+	Search string `json:"search"`
+	Type   string `json:"type"`
+}
+
+func (f *RoleFilters) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Search, rule.Max(100)),
+		rule.Field(&f.Type, rule.In("system", "custom")),
+	)
+}
+
 type CreateRoleForm struct {
 	Name        string `json:"name"`
 	Slug        string `json:"slug"`
@@ -42,7 +55,12 @@ func (f *UpdateRoleForm) Rules() validation.Rules {
 }
 
 func Index(r *web.Request) *web.Response {
-	roles, err := services.From(r).Roles.List(r)
+	filters, err := r.Query[RoleFilters]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	roles, err := services.From(r).Roles.ListPage(r, filters.Page, filters.Search, filters.Type)
 	if err != nil {
 		return web.Fail(err)
 	}

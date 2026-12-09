@@ -1,8 +1,8 @@
 import { Link, useForm } from '@inertiajs/react';
 
-import ActionFeedbackProvider from '@/components/ActionFeedback';
-import { actionFailureOptions, useActionFeedback } from '@/components/ActionFeedback';
+import ActionFeedbackProvider, { actionFailureOptions, useActionFeedback } from '@/components/ActionFeedback';
 import AdminLayout from '@/components/AdminLayout';
+import { AdminFilterForm, AdminPagination, AdminTable, AdminTableHeading } from '@/components/AdminTable';
 
 interface User {
     id: number;
@@ -21,10 +21,13 @@ interface Role {
 interface UserPage {
     users: User[];
     page: number;
+    per_page: number;
     last_page: number;
     total: number;
     previous_page: number;
     next_page: number;
+    search: string;
+    role: string;
 }
 
 interface Props {
@@ -33,10 +36,22 @@ interface Props {
     roles: Role[];
 }
 
+function usersPageUrl(page: number, search: string, role: string) {
+    const params = new URLSearchParams({ page: String(page) });
+    if (search) {
+        params.set('search', search);
+    }
+    if (role) {
+        params.set('role', role);
+    }
+    return `/admin/users?${params.toString()}`;
+}
+
 function UserRow({ target, roles, currentUserID }: { target: User; roles: Role[]; currentUserID: number }) {
     const roleForm = useForm({ role: target.role });
     const deleteForm = useForm({});
     const { notify } = useActionFeedback();
+    const roleErrorID = `role-error-${target.id}`;
 
     function updateRole(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -56,100 +71,147 @@ function UserRow({ target, roles, currentUserID }: { target: User; roles: Role[]
     }
 
     return (
-        <article className="grid gap-4 border-t border-slate-100 p-5 sm:grid-cols-[1fr_auto_auto] sm:items-center">
-            <div className="min-w-0">
-                <p className="truncate font-medium">{target.name}</p>
-                <p className="truncate text-sm text-slate-500">{target.email}</p>
-            </div>
-            <form className="flex items-start gap-2" onSubmit={updateRole}>
-                <div>
-                    <label className="sr-only" htmlFor={`role-${target.id}`}>
-                        Role for {target.name}
-                    </label>
-                    <select
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                        id={`role-${target.id}`}
-                        onChange={(event) => roleForm.setData('role', event.target.value)}
-                        value={roleForm.data.role}
-                    >
-                        {roles.map((role) => (
-                            <option key={role.id} value={role.slug}>
-                                {role.name}
-                            </option>
-                        ))}
-                    </select>
-                    {roleForm.errors.role && (
-                        <span className="mt-1 block text-sm text-red-600">{roleForm.errors.role}</span>
-                    )}
-                </div>
-                <button
-                    className="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
-                    disabled={roleForm.processing || roleForm.data.role === target.role}
-                    type="submit"
-                >
-                    Assign
-                </button>
-            </form>
-            <button
-                className="justify-self-start rounded-lg px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-                disabled={target.id === currentUserID || deleteForm.processing}
-                onClick={remove}
-                type="button"
+        <tr className="border-t border-admin-border">
+            <th
+                className="sticky left-0 z-10 min-w-56 bg-admin-canvas px-4 py-4 text-left font-medium text-admin-ink"
+                scope="row"
             >
-                {target.id === currentUserID ? 'Current account' : 'Delete user'}
-            </button>
-        </article>
+                <span className="block break-words">{target.name}</span>
+                <span className="mt-1 block break-all text-sm font-normal text-admin-muted">{target.email}</span>
+            </th>
+            <td className="min-w-72 px-4 py-3 align-top">
+                <form className="flex items-start gap-2" onSubmit={updateRole}>
+                    <div className="min-w-0 flex-1">
+                        <label className="sr-only" htmlFor={`role-${target.id}`}>
+                            Role for {target.name}
+                        </label>
+                        <select
+                            aria-describedby={roleForm.errors.role ? roleErrorID : undefined}
+                            aria-invalid={Boolean(roleForm.errors.role)}
+                            className="min-h-10 w-full rounded-md border border-admin-border-strong bg-admin-raised px-3 text-sm text-admin-ink outline-none focus-visible:border-admin-accent"
+                            id={`role-${target.id}`}
+                            name="role"
+                            onChange={(event) => roleForm.setData('role', event.target.value)}
+                            value={roleForm.data.role}
+                        >
+                            {roles.map((role) => (
+                                <option key={role.id} value={role.slug}>
+                                    {role.name}
+                                </option>
+                            ))}
+                        </select>
+                        {roleForm.errors.role && (
+                            <span className="mt-1 block text-sm text-admin-error" id={roleErrorID} role="alert">
+                                {roleForm.errors.role}
+                            </span>
+                        )}
+                    </div>
+                    <button
+                        aria-busy={roleForm.processing}
+                        className="min-h-10 shrink-0 whitespace-nowrap rounded-md border border-admin-border-strong px-3 text-sm font-medium text-admin-ink transition-colors hover:bg-admin-surface focus-visible:outline-2 focus-visible:outline-admin-focus active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55"
+                        disabled={roleForm.processing || roleForm.data.role === target.role}
+                        type="submit"
+                    >
+                        {roleForm.processing ? 'Saving…' : 'Assign'}
+                    </button>
+                </form>
+            </td>
+            <td className="sticky right-0 z-10 min-w-36 bg-admin-canvas px-4 py-3 text-right">
+                <button
+                    className="min-h-10 whitespace-nowrap rounded-md px-3 text-sm font-medium text-admin-error transition-colors hover:bg-admin-error-soft focus-visible:outline-2 focus-visible:outline-admin-focus active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55"
+                    disabled={target.id === currentUserID || deleteForm.processing}
+                    onClick={remove}
+                    type="button"
+                >
+                    {target.id === currentUserID ? 'Current account' : deleteForm.processing ? 'Deleting…' : 'Delete'}
+                </button>
+            </td>
+        </tr>
     );
 }
 
 export default function UsersPage({ user, users, roles }: Props) {
     return (
         <ActionFeedbackProvider>
-            <AdminLayout user={user} title="User management">
-                <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <div className="flex flex-col gap-2 px-6 py-5 sm:flex-row sm:items-end sm:justify-between">
+            <AdminLayout active="users" user={user} title="Users">
+                <section aria-labelledby="users-heading">
+                    <div className="flex flex-col gap-2 px-4 pb-5 sm:flex-row sm:items-end sm:justify-between sm:px-6">
                         <div>
-                            <p className="text-sm font-medium text-indigo-600">Accounts</p>
-                            <h2 className="mt-1 text-lg font-semibold">Users</h2>
+                            <h2 className="text-xl font-semibold" id="users-heading">
+                                User directory
+                            </h2>
+                            <p className="mt-1 text-sm text-admin-ink-soft">
+                                Search accounts by name or email, then narrow by role.
+                            </p>
                         </div>
-                        <p className="text-sm text-slate-500">{users.total} registered users</p>
+                        <p className="text-sm text-admin-muted">{users.total} users</p>
                     </div>
-                    {users.users.map((target) => (
-                        <UserRow key={target.id} target={target} roles={roles} currentUserID={user.id} />
-                    ))}
-                    {users.users.length === 0 && (
-                        <p className="border-t border-slate-100 px-6 py-10 text-center text-sm text-slate-500">
-                            No users on this page.
-                        </p>
-                    )}
-                    <nav
-                        aria-label="User pagination"
-                        className="flex items-center justify-between border-t border-slate-100 px-6 py-4"
+                    <AdminFilterForm
+                        action="/admin/users"
+                        clearHref="/admin/users"
+                        hasFilters={Boolean(users.search || users.role)}
+                        key={`${users.search}|${users.role}`}
+                        search={users.search}
+                        searchLabel="Search users"
                     >
-                        {users.previous_page > 0 ? (
-                            <Link
-                                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium hover:bg-slate-50"
-                                href={`/admin/users?page=${users.previous_page}`}
+                        <label className="min-w-48 text-sm font-medium text-admin-ink-soft">
+                            Role
+                            <select
+                                className="mt-1.5 min-h-11 w-full rounded-md border border-admin-border-strong bg-admin-raised px-3 py-2 text-admin-ink outline-none focus-visible:border-admin-accent"
+                                defaultValue={users.role}
+                                name="role"
                             >
-                                Previous
-                            </Link>
-                        ) : (
-                            <span />
-                        )}
-                        <span className="text-sm text-slate-500">
-                            Page {users.page} of {users.last_page}
-                        </span>
-                        {users.next_page > 0 ? (
-                            <Link
-                                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium hover:bg-slate-50"
-                                href={`/admin/users?page=${users.next_page}`}
-                            >
-                                Next
-                            </Link>
-                        ) : (
-                            <span />
-                        )}
-                    </nav>
+                                <option value="">All roles</option>
+                                {roles.map((role) => (
+                                    <option key={role.id} value={role.slug}>
+                                        {role.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    </AdminFilterForm>
+                    <AdminTable label="User records">
+                        <thead className="bg-admin-surface">
+                            <tr>
+                                <AdminTableHeading className="sticky left-0 z-20 min-w-56 bg-admin-surface">
+                                    User
+                                </AdminTableHeading>
+                                <AdminTableHeading>Role</AdminTableHeading>
+                                <AdminTableHeading className="sticky right-0 z-20 min-w-36 bg-admin-surface text-right">
+                                    Actions
+                                </AdminTableHeading>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {users.users.map((target) => (
+                                <UserRow key={target.id} currentUserID={user.id} roles={roles} target={target} />
+                            ))}
+                            {users.users.length === 0 && (
+                                <tr className="border-t border-admin-border">
+                                    <td className="px-4 py-10 text-center text-sm text-admin-ink-soft" colSpan={3}>
+                                        <p>No users match these filters.</p>
+                                        <Link
+                                            className="mt-2 inline-flex min-h-10 items-center rounded-md px-3 font-medium text-admin-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-admin-focus"
+                                            href="/admin/users"
+                                        >
+                                            Clear filters
+                                        </Link>
+                                    </td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </AdminTable>
+                    <AdminPagination
+                        currentPage={users.page}
+                        hrefForPage={(page) => usersPageUrl(page, users.search, users.role)}
+                        itemsOnPage={users.users.length}
+                        label="User"
+                        lastPage={users.last_page}
+                        nextPage={users.next_page}
+                        pageSize={users.per_page}
+                        previousPage={users.previous_page}
+                        total={users.total}
+                    />
                 </section>
             </AdminLayout>
         </ActionFeedbackProvider>

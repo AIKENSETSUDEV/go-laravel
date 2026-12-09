@@ -8,6 +8,7 @@ import (
 
 type RoleRepository interface {
 	List(context.Context) ([]domain.Role, error)
+	ListPage(context.Context, int, int, string, *bool) ([]domain.Role, int64, error)
 	Find(context.Context, int64) (*domain.Role, error)
 	FindBySlug(context.Context, string) (*domain.Role, error)
 	Lock(context.Context, int64) error

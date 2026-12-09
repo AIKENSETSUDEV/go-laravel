@@ -17,6 +17,18 @@ type RoleInput struct {
 	Description string
 }
 
+type RolePage struct {
+	Roles        []domain.Role `json:"roles"`
+	Page         int           `json:"page"`
+	PerPage      int           `json:"per_page"`
+	LastPage     int           `json:"last_page"`
+	Total        int64         `json:"total"`
+	PreviousPage int           `json:"previous_page"`
+	NextPage     int           `json:"next_page"`
+	Search       string        `json:"search"`
+	Type         string        `json:"type"`
+}
+
 type Service struct {
 	roles RoleRepository
 	tx    TransactionRunner
@@ -33,6 +45,54 @@ func (s *Service) List(ctx context.Context) ([]domain.Role, error) {
 	}
 
 	return roles, nil
+}
+
+func (s *Service) ListPage(ctx context.Context, page int, search, roleType string) (RolePage, error) {
+	const perPage = 25
+	if page < 1 {
+		page = 1
+	}
+
+	var isSystem *bool
+	switch roleType {
+	case "system":
+		value := true
+		isSystem = &value
+	case "custom":
+		value := false
+		isSystem = &value
+	}
+
+	roles, count, err := s.roles.ListPage(ctx, (page-1)*perPage, perPage, search, isSystem)
+	if err != nil {
+		return RolePage{}, fmt.Errorf("list roles page: %w", err)
+	}
+	lastPage := max(1, int((count+perPage-1)/perPage))
+	if page > lastPage {
+		page = lastPage
+		roles, count, err = s.roles.ListPage(ctx, (page-1)*perPage, perPage, search, isSystem)
+		if err != nil {
+			return RolePage{}, fmt.Errorf("list roles page: %w", err)
+		}
+	}
+
+	result := RolePage{
+		Roles:    roles,
+		Page:     page,
+		PerPage:  perPage,
+		LastPage: lastPage,
+		Total:    count,
+		Search:   search,
+		Type:     roleType,
+	}
+	if page > 1 {
+		result.PreviousPage = page - 1
+	}
+	if page < lastPage {
+		result.NextPage = page + 1
+	}
+
+	return result, nil
 }
 
 func (s *Service) Create(ctx context.Context, input RoleInput) (*domain.Role, error) {

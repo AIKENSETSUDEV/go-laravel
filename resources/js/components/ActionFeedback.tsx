@@ -104,30 +104,25 @@ export default function ActionFeedbackProvider({ children }: PropsWithChildren) 
 
     const toneClasses =
         notice?.tone === 'error'
-            ? 'border-red-200 bg-white text-red-900 shadow-red-950/10'
-            : 'border-emerald-200 bg-white text-emerald-900 shadow-emerald-950/10';
+            ? 'border-admin-error/30 bg-admin-raised text-admin-error'
+            : 'border-admin-success/30 bg-admin-raised text-admin-success';
 
     return (
         <FeedbackContext.Provider value={{ notify }}>
             {children}
             {notice && (
                 <div
-                    className={`fixed right-4 top-4 z-[100] flex w-[min(26rem,calc(100vw-2rem))] items-start gap-3 rounded-xl border px-4 py-3 shadow-xl ${toneClasses}`}
+                    className={`fixed right-4 top-4 z-[500] flex w-[min(26rem,calc(100%_-_2rem))] items-start gap-3 rounded-md border px-4 py-3 ${toneClasses}`}
                     role={notice.tone === 'error' ? 'alert' : 'status'}
                     aria-live={notice.tone === 'error' ? 'assertive' : 'polite'}
                 >
-                    <span
-                        aria-hidden="true"
-                        className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                            notice.tone === 'error' ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'
-                        }`}
-                    >
-                        {notice.tone === 'error' ? '!' : '✓'}
+                    <span className="shrink-0 text-sm font-semibold">
+                        {notice.tone === 'error' ? 'Error' : 'Saved'}
                     </span>
-                    <p className="flex-1 text-sm font-medium">{notice.message}</p>
+                    <p className="min-w-0 flex-1 text-sm font-medium">{notice.message}</p>
                     <button
                         aria-label="Dismiss notification"
-                        className="rounded px-1 text-lg leading-5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                        className="flex size-11 shrink-0 items-center justify-center rounded-md text-lg leading-5 text-admin-ink-soft transition-colors hover:bg-admin-surface hover:text-admin-ink focus-visible:outline-2 focus-visible:outline-admin-focus active:translate-y-px"
                         onClick={() => setNotice(null)}
                         type="button"
                     >

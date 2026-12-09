@@ -16,30 +16,33 @@ type AdminService struct {
 type UserPage struct {
 	Users        []domain.User `json:"users"`
 	Page         int           `json:"page"`
+	PerPage      int           `json:"per_page"`
 	LastPage     int           `json:"last_page"`
 	Total        int64         `json:"total"`
 	PreviousPage int           `json:"previous_page"`
 	NextPage     int           `json:"next_page"`
+	Search       string        `json:"search"`
+	Role         string        `json:"role"`
 }
 
 func NewAdminService(users AdminUserRepository, roles UserRoleGuard, tx TransactionRunner) *AdminService {
 	return &AdminService{users: users, roles: roles, tx: tx}
 }
 
-func (s *AdminService) List(ctx context.Context, page int) (UserPage, error) {
+func (s *AdminService) List(ctx context.Context, page int, search, role string) (UserPage, error) {
 	const perPage = 25
 	if page < 1 {
 		page = 1
 	}
 
-	users, count, err := s.users.List(ctx, (page-1)*perPage, perPage)
+	users, count, err := s.users.List(ctx, (page-1)*perPage, perPage, search, role)
 	if err != nil {
 		return UserPage{}, fmt.Errorf("list users: %w", err)
 	}
 	lastPage := max(1, int((count+perPage-1)/perPage))
 	if page > lastPage {
 		page = lastPage
-		users, count, err = s.users.List(ctx, (page-1)*perPage, perPage)
+		users, count, err = s.users.List(ctx, (page-1)*perPage, perPage, search, role)
 		if err != nil {
 			return UserPage{}, fmt.Errorf("list users: %w", err)
 		}
@@ -48,8 +51,11 @@ func (s *AdminService) List(ctx context.Context, page int) (UserPage, error) {
 	result := UserPage{
 		Users:    users,
 		Page:     page,
+		PerPage:  perPage,
 		LastPage: lastPage,
 		Total:    count,
+		Search:   search,
+		Role:     role,
 	}
 	if page > 1 {
 		result.PreviousPage = page - 1
