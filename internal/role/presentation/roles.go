@@ -73,6 +73,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	inertia.Flash(r, "toast", "Role created.")
 	return web.Redirect("/admin/roles")
 }
 
@@ -101,6 +102,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	inertia.Flash(r, "toast", "Role updated.")
 	return web.Redirect("/admin/roles")
 }
 
@@ -124,5 +126,6 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	inertia.Flash(r, "toast", "Role deleted.")
 	return web.Redirect("/admin/roles")
 }

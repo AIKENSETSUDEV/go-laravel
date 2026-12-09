@@ -73,6 +73,7 @@ func AdminAssignRole(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	inertia.Flash(r, "toast", "User role updated.")
 	return web.Redirect("/admin/users")
 }
 
@@ -96,5 +97,6 @@ func AdminUsersDestroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	inertia.Flash(r, "toast", "User deleted.")
 	return web.Redirect("/admin/users")
 }

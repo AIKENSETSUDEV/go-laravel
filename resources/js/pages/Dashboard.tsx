@@ -1,6 +1,7 @@
-import { Link, router, useForm, usePage } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import { useMutation } from '@tanstack/react-query';
 
+import ActionFeedbackProvider, { actionFailureOptions, useActionFeedback } from '@/components/ActionFeedback';
 import { logout } from '@/lib/auth';
 
 interface SystemSettings {
@@ -25,13 +26,20 @@ interface SettingsForm {
     logo_url: string;
 }
 
-export default function Dashboard({ user, settings }: Props) {
+export default function Dashboard(props: Props) {
+    return (
+        <ActionFeedbackProvider>
+            <DashboardContent {...props} />
+        </ActionFeedbackProvider>
+    );
+}
+
+function DashboardContent({ user, settings }: Props) {
     const form = useForm<SettingsForm>({
         system_name: settings?.system_name ?? '',
         logo_url: settings?.logo_url ?? '',
     });
-    const { flash } = usePage();
-    const toast = flash.toast;
+    const { notify } = useActionFeedback();
     const mutation = useMutation({
         mutationFn: logout,
         onSuccess: () => router.visit('/'),
@@ -41,9 +49,15 @@ export default function Dashboard({ user, settings }: Props) {
         event.preventDefault();
 
         if (settings) {
-            form.put(`/system-settings/${settings.id}`);
+            form.put(
+                `/system-settings/${settings.id}`,
+                actionFailureOptions(notify, 'Could not save system settings. Please try again.'),
+            );
         } else {
-            form.post('/system-settings');
+            form.post(
+                '/system-settings',
+                actionFailureOptions(notify, 'Could not create system settings. Please try again.'),
+            );
         }
     }
 
@@ -53,6 +67,7 @@ export default function Dashboard({ user, settings }: Props) {
         }
 
         form.delete(`/system-settings/${settings.id}`, {
+            ...actionFailureOptions(notify, 'Could not remove system settings. Please try again.'),
             onSuccess: () => {
                 form.setData({ system_name: '', logo_url: '' });
                 form.clearErrors();
@@ -138,14 +153,6 @@ export default function Dashboard({ user, settings }: Props) {
                     </header>
 
                     <div className="mx-auto max-w-6xl space-y-8 px-6 py-8 sm:px-10">
-                        {typeof toast === 'string' && (
-                            <div
-                                className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
-                                role="status"
-                            >
-                                {toast}
-                            </div>
-                        )}
                         {mutation.isError && (
                             <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
                                 {mutation.error.message}

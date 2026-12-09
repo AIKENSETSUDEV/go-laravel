@@ -1,4 +1,4 @@
-import { Link, router, usePage } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { useMutation } from '@tanstack/react-query';
 
 import { logout } from '@/lib/auth';
@@ -18,9 +18,6 @@ export default function AdminLayout({ user, title, children }: AdminLayoutProps)
         mutationFn: logout,
         onSuccess: () => router.visit('/'),
     });
-    const { flash } = usePage();
-    const toast = flash.toast;
-
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900">
             <div className="flex min-h-screen flex-col lg:flex-row">
@@ -81,14 +78,6 @@ export default function AdminLayout({ user, title, children }: AdminLayoutProps)
                         </div>
                     </header>
                     <div className="mx-auto max-w-6xl space-y-8 px-6 py-8 sm:px-10">
-                        {typeof toast === 'string' && (
-                            <div
-                                className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
-                                role="status"
-                            >
-                                {toast}
-                            </div>
-                        )}
                         {mutation.isError && (
                             <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
                                 {mutation.error.message}

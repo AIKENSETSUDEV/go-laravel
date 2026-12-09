@@ -1,5 +1,7 @@
 import { useForm } from '@inertiajs/react';
 
+import ActionFeedbackProvider from '@/components/ActionFeedback';
+import { actionFailureOptions, useActionFeedback } from '@/components/ActionFeedback';
 import AdminLayout from '@/components/AdminLayout';
 
 interface Role {
@@ -27,15 +29,22 @@ interface RoleData {
 
 function RoleRow({ role }: { role: Role }) {
     const form = useForm({ name: role.name, description: role.description });
+    const { notify } = useActionFeedback();
 
     function update(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        form.put(`/admin/roles/${role.id}`);
+        form.put(
+            `/admin/roles/${role.id}`,
+            actionFailureOptions(notify, `Could not update the ${role.name} role. Please try again.`),
+        );
     }
 
     function remove() {
         if (window.confirm(`Delete the ${role.name} role?`)) {
-            form.delete(`/admin/roles/${role.id}`);
+            form.delete(
+                `/admin/roles/${role.id}`,
+                actionFailureOptions(notify, `Could not delete the ${role.name} role. Please try again.`),
+            );
         }
     }
 
@@ -98,11 +107,23 @@ function RoleRow({ role }: { role: Role }) {
 }
 
 export default function RolesPage({ user, roles }: Props) {
+    return (
+        <ActionFeedbackProvider>
+            <RolesContent user={user} roles={roles} />
+        </ActionFeedbackProvider>
+    );
+}
+
+function RolesContent({ user, roles }: Props) {
     const form = useForm<RoleData>({ name: '', slug: '', description: '' });
+    const { notify } = useActionFeedback();
 
     function create(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        form.post('/admin/roles', { onSuccess: () => form.reset() });
+        form.post('/admin/roles', {
+            ...actionFailureOptions(notify, 'Could not create the role. Please try again.'),
+            onSuccess: () => form.reset(),
+        });
     }
 
     return (

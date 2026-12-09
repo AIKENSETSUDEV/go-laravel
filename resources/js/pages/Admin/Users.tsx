@@ -1,5 +1,7 @@
 import { Link, useForm } from '@inertiajs/react';
 
+import ActionFeedbackProvider from '@/components/ActionFeedback';
+import { actionFailureOptions, useActionFeedback } from '@/components/ActionFeedback';
 import AdminLayout from '@/components/AdminLayout';
 
 interface User {
@@ -34,15 +36,22 @@ interface Props {
 function UserRow({ target, roles, currentUserID }: { target: User; roles: Role[]; currentUserID: number }) {
     const roleForm = useForm({ role: target.role });
     const deleteForm = useForm({});
+    const { notify } = useActionFeedback();
 
     function updateRole(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        roleForm.put(`/admin/users/${target.id}/role`);
+        roleForm.put(
+            `/admin/users/${target.id}/role`,
+            actionFailureOptions(notify, `Could not update ${target.name}'s role. Please try again.`),
+        );
     }
 
     function remove() {
         if (window.confirm(`Delete the account for ${target.name}?`)) {
-            deleteForm.delete(`/admin/users/${target.id}`);
+            deleteForm.delete(
+                `/admin/users/${target.id}`,
+                actionFailureOptions(notify, `Could not delete ${target.name}. Please try again.`),
+            );
         }
     }
 
@@ -95,52 +104,54 @@ function UserRow({ target, roles, currentUserID }: { target: User; roles: Role[]
 
 export default function UsersPage({ user, users, roles }: Props) {
     return (
-        <AdminLayout user={user} title="User management">
-            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <div className="flex flex-col gap-2 px-6 py-5 sm:flex-row sm:items-end sm:justify-between">
-                    <div>
-                        <p className="text-sm font-medium text-indigo-600">Accounts</p>
-                        <h2 className="mt-1 text-lg font-semibold">Users</h2>
+        <ActionFeedbackProvider>
+            <AdminLayout user={user} title="User management">
+                <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div className="flex flex-col gap-2 px-6 py-5 sm:flex-row sm:items-end sm:justify-between">
+                        <div>
+                            <p className="text-sm font-medium text-indigo-600">Accounts</p>
+                            <h2 className="mt-1 text-lg font-semibold">Users</h2>
+                        </div>
+                        <p className="text-sm text-slate-500">{users.total} registered users</p>
                     </div>
-                    <p className="text-sm text-slate-500">{users.total} registered users</p>
-                </div>
-                {users.users.map((target) => (
-                    <UserRow key={target.id} target={target} roles={roles} currentUserID={user.id} />
-                ))}
-                {users.users.length === 0 && (
-                    <p className="border-t border-slate-100 px-6 py-10 text-center text-sm text-slate-500">
-                        No users on this page.
-                    </p>
-                )}
-                <nav
-                    aria-label="User pagination"
-                    className="flex items-center justify-between border-t border-slate-100 px-6 py-4"
-                >
-                    {users.previous_page > 0 ? (
-                        <Link
-                            className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium hover:bg-slate-50"
-                            href={`/admin/users?page=${users.previous_page}`}
-                        >
-                            Previous
-                        </Link>
-                    ) : (
-                        <span />
+                    {users.users.map((target) => (
+                        <UserRow key={target.id} target={target} roles={roles} currentUserID={user.id} />
+                    ))}
+                    {users.users.length === 0 && (
+                        <p className="border-t border-slate-100 px-6 py-10 text-center text-sm text-slate-500">
+                            No users on this page.
+                        </p>
                     )}
-                    <span className="text-sm text-slate-500">
-                        Page {users.page} of {users.last_page}
-                    </span>
-                    {users.next_page > 0 ? (
-                        <Link
-                            className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium hover:bg-slate-50"
-                            href={`/admin/users?page=${users.next_page}`}
-                        >
-                            Next
-                        </Link>
-                    ) : (
-                        <span />
-                    )}
-                </nav>
-            </section>
-        </AdminLayout>
+                    <nav
+                        aria-label="User pagination"
+                        className="flex items-center justify-between border-t border-slate-100 px-6 py-4"
+                    >
+                        {users.previous_page > 0 ? (
+                            <Link
+                                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium hover:bg-slate-50"
+                                href={`/admin/users?page=${users.previous_page}`}
+                            >
+                                Previous
+                            </Link>
+                        ) : (
+                            <span />
+                        )}
+                        <span className="text-sm text-slate-500">
+                            Page {users.page} of {users.last_page}
+                        </span>
+                        {users.next_page > 0 ? (
+                            <Link
+                                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium hover:bg-slate-50"
+                                href={`/admin/users?page=${users.next_page}`}
+                            >
+                                Next
+                            </Link>
+                        ) : (
+                            <span />
+                        )}
+                    </nav>
+                </section>
+            </AdminLayout>
+        </ActionFeedbackProvider>
     );
 }
