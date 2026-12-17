@@ -12,39 +12,28 @@ import (
 
 	roleapplication "app/internal/role/application"
 	roleimplementation "app/internal/role/implementation"
-	sharedimplementation "app/internal/shared/implementation"
+	"app/internal/shared"
 	systemsettingsapplication "app/internal/systemsettings/application"
-	systemsettingsimplementation "app/internal/systemsettings/implementation"
 	userapplication "app/internal/user/application"
-	userimplementation "app/internal/user/implementation"
 )
 
 type Services struct {
 	User           *userapplication.Service
 	UserAdmin      *userapplication.AdminService
 	Roles          *roleapplication.Service
-	SystemSettings *systemsettingsapplication.SystemSettingsService
+	SystemSettings *systemsettingsapplication.Service
 	bootstrapAdmin userapplication.BootstrapSuperadminInput
 }
 
 func New(env *config.Env, app *laravel.App) Services {
-	clock := sharedimplementation.Clock{}
-	userRepository := userimplementation.UserRepository{}
 	roleRepository := roleimplementation.RoleRepository{}
-	transaction := sharedimplementation.Transaction{}
+	transaction := shared.Transaction{}
 
 	return Services{
-		User: userapplication.NewService(
-			userRepository,
-			sharedimplementation.PasswordHasher{},
-			clock,
-		),
-		UserAdmin: userapplication.NewAdminService(userRepository, roleRepository, transaction),
+		User:      userapplication.NewService(),
+		UserAdmin: userapplication.NewAdminService(roleRepository, transaction),
 		Roles:     roleapplication.NewService(roleRepository, transaction),
-		SystemSettings: systemsettingsapplication.NewSystemSettingsService(
-			systemsettingsimplementation.SystemSettingsRepository{},
-			clock,
-		),
+		SystemSettings: systemsettingsapplication.NewService(),
 		bootstrapAdmin: userapplication.BootstrapSuperadminInput{
 			Name:     env.String("SUPERADMIN_NAME", ""),
 			Email:    env.String("SUPERADMIN_EMAIL", ""),

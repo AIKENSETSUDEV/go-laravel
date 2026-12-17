@@ -17,9 +17,8 @@ var (
 	ErrReservedRoleSlug = errors.New("role slug is reserved")
 	ErrRoleNameRequired = errors.New("role name is required")
 	ErrSystemRole       = errors.New("system roles cannot be changed or deleted")
-	ErrRoleHasUsers     = errors.New("role is assigned to users")
-	ErrLastSuperadmin   = errors.New("cannot remove the last superadmin")
-	ErrUserNotFound     = errors.New("user not found")
+	ErrRoleHasUsers   = errors.New("role is assigned to users")
+	ErrLastSuperadmin = errors.New("cannot remove the last superadmin")
 )
 
 type Role struct {

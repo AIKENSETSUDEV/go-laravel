@@ -1,4 +1,4 @@
-package implementation
+package application
 
 import (
 	"context"
@@ -11,9 +11,9 @@ import (
 	"app/internal/systemsettings/domain"
 )
 
-type SystemSettingsRepository struct{}
+type Store struct{}
 
-func (SystemSettingsRepository) Create(ctx context.Context, settings *domain.SystemSettings) error {
+func (Store) Create(ctx context.Context, settings *domain.SystemSettings) error {
 	settings.SettingKey = "system"
 	if err := model.Create(ctx, settings); err != nil {
 		if db.IsUniqueViolation(err) {
@@ -26,7 +26,7 @@ func (SystemSettingsRepository) Create(ctx context.Context, settings *domain.Sys
 	return nil
 }
 
-func (SystemSettingsRepository) Get(ctx context.Context) (*domain.SystemSettings, error) {
+func (Store) Get(ctx context.Context) (*domain.SystemSettings, error) {
 	settings, err := model.Query[domain.SystemSettings]().WhereEq("setting_key", "system").First(ctx)
 	if err != nil {
 		if _, ok := errors.AsType[*db.NotFoundError](err); ok {
@@ -39,7 +39,7 @@ func (SystemSettingsRepository) Get(ctx context.Context) (*domain.SystemSettings
 	return &settings, nil
 }
 
-func (SystemSettingsRepository) Find(ctx context.Context, id int64) (*domain.SystemSettings, error) {
+func (Store) Find(ctx context.Context, id int64) (*domain.SystemSettings, error) {
 	settings, err := model.Find[domain.SystemSettings](ctx, id)
 	if err != nil {
 		if _, ok := errors.AsType[*db.NotFoundError](err); ok {
@@ -52,7 +52,7 @@ func (SystemSettingsRepository) Find(ctx context.Context, id int64) (*domain.Sys
 	return &settings, nil
 }
 
-func (SystemSettingsRepository) Save(ctx context.Context, settings *domain.SystemSettings) error {
+func (Store) Save(ctx context.Context, settings *domain.SystemSettings) error {
 	if err := model.Save(ctx, settings); err != nil {
 		return fmt.Errorf("persist system settings changes: %w", err)
 	}
@@ -60,7 +60,7 @@ func (SystemSettingsRepository) Save(ctx context.Context, settings *domain.Syste
 	return nil
 }
 
-func (SystemSettingsRepository) Delete(ctx context.Context, settings *domain.SystemSettings) error {
+func (Store) Delete(ctx context.Context, settings *domain.SystemSettings) error {
 	if err := model.Delete(ctx, settings); err != nil {
 		if _, ok := errors.AsType[*db.NotFoundError](err); ok {
 			return domain.ErrSystemSettingsNotFound

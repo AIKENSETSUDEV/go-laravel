@@ -1,10 +1,14 @@
-package implementation
+package shared
 
 import (
 	"context"
 
 	"go.laravel.com/db"
 )
+
+type TransactionRunner interface {
+	Run(context.Context, func(context.Context) error) error
+}
 
 type Transaction struct{}
 

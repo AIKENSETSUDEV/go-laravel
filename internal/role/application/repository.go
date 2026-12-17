@@ -22,7 +22,3 @@ type RoleRepository interface {
 	CountSuperadmins(context.Context) (int64, error)
 	IsSuperadmin(context.Context, int64) (bool, error)
 }
-
-type TransactionRunner interface {
-	Run(context.Context, func(context.Context) error) error
-}

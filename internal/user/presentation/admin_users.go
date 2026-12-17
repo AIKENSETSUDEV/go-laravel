@@ -72,7 +72,7 @@ func AdminAssignRole(r *web.Request) *web.Response {
 	if errors.Is(err, roledomain.ErrRoleNotFound) {
 		return web.Invalid("role", "Choose an existing role.")
 	}
-	if errors.Is(err, roledomain.ErrUserNotFound) {
+	if errors.Is(err, userdomain.ErrUserNotFound) {
 		return web.Abort(404)
 	}
 	if errors.Is(err, roledomain.ErrLastSuperadmin) {

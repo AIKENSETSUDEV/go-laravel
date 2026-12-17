@@ -5,14 +5,14 @@ import (
 	"fmt"
 	"strings"
 
-	"app/internal/shared/application"
+	"go.laravel.com/date"
+	"go.laravel.com/hash"
+
 	"app/internal/user/domain"
 )
 
 type Service struct {
-	users    UserRepository
-	password application.PasswordHasher
-	clock    application.Clock
+	users Store
 }
 
 type RegisterInput struct {
@@ -32,8 +32,8 @@ type BootstrapSuperadminInput struct {
 	Password string
 }
 
-func NewService(users UserRepository, password application.PasswordHasher, clock application.Clock) *Service {
-	return &Service{users: users, password: password, clock: clock}
+func NewService() *Service {
+	return &Service{}
 }
 
 func (s *Service) Register(ctx context.Context, input RegisterInput) (*domain.User, error) {
@@ -47,12 +47,12 @@ func (s *Service) Register(ctx context.Context, input RegisterInput) (*domain.Us
 		return nil, domain.ErrEmailTaken
 	}
 
-	hashed, err := s.password.Hash(ctx, input.Password)
+	hashed, err := hash.From(ctx).Make(input.Password)
 	if err != nil {
 		return nil, fmt.Errorf("hash password: %w", err)
 	}
 
-	now := s.clock.Now(ctx)
+	now := date.Now(ctx)
 	user := &domain.User{
 		Name:      input.Name,
 		Email:     email,
@@ -86,11 +86,11 @@ func (s *Service) BootstrapSuperadmin(ctx context.Context, input BootstrapSupera
 		return nil
 	}
 
-	hashed, err := s.password.Hash(ctx, input.Password)
+	hashed, err := hash.From(ctx).Make(input.Password)
 	if err != nil {
 		return fmt.Errorf("hash bootstrap superadmin password: %w", err)
 	}
-	now := s.clock.Now(ctx)
+	now := date.Now(ctx)
 	user = &domain.User{
 		Name:      name,
 		Email:     email,
@@ -118,7 +118,7 @@ func (s *Service) Login(ctx context.Context, input LoginInput) (*domain.User, er
 	if user != nil {
 		hashed = user.Password
 	}
-	if !s.password.CheckLogin(ctx, input.Password, hashed) {
+	if !hash.From(ctx).CheckLogin(input.Password, hashed) {
 		return nil, domain.ErrInvalidCredentials
 	}
 

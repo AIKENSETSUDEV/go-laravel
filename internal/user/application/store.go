@@ -1,4 +1,4 @@
-package implementation
+package application
 
 import (
 	"context"
@@ -11,9 +11,9 @@ import (
 	"app/internal/user/domain"
 )
 
-type UserRepository struct{}
+type Store struct{}
 
-func (UserRepository) FindByEmail(ctx context.Context, email string) (*domain.User, error) {
+func (Store) FindByEmail(ctx context.Context, email string) (*domain.User, error) {
 	user, err := model.Query[domain.User]().Where("email", "=", email).First(ctx)
 	if err != nil {
 		if _, ok := errors.AsType[*db.NotFoundError](err); ok {
@@ -26,7 +26,7 @@ func (UserRepository) FindByEmail(ctx context.Context, email string) (*domain.Us
 	return &user, nil
 }
 
-func (UserRepository) Create(ctx context.Context, user *domain.User) error {
+func (Store) Create(ctx context.Context, user *domain.User) error {
 	if err := model.Create(ctx, user); err != nil {
 		if db.IsUniqueViolation(err) {
 			return domain.ErrEmailTaken
@@ -38,7 +38,7 @@ func (UserRepository) Create(ctx context.Context, user *domain.User) error {
 	return nil
 }
 
-func (UserRepository) Save(ctx context.Context, user *domain.User) error {
+func (Store) Save(ctx context.Context, user *domain.User) error {
 	if err := model.Save(ctx, user); err != nil {
 		return fmt.Errorf("persist user changes: %w", err)
 	}
@@ -46,7 +46,7 @@ func (UserRepository) Save(ctx context.Context, user *domain.User) error {
 	return nil
 }
 
-func (UserRepository) List(ctx context.Context, offset, limit int, search, role string) ([]domain.User, int64, error) {
+func (Store) List(ctx context.Context, offset, limit int, search, role string) ([]domain.User, int64, error) {
 	query := model.Query[domain.User]()
 	if search != "" {
 		pattern := "%" + search + "%"
@@ -71,7 +71,7 @@ func (UserRepository) List(ctx context.Context, offset, limit int, search, role 
 	return users, int64(count), nil
 }
 
-func (UserRepository) Find(ctx context.Context, id int64) (*domain.User, error) {
+func (Store) Find(ctx context.Context, id int64) (*domain.User, error) {
 	user, err := model.Find[domain.User](ctx, id)
 	if err != nil {
 		if _, ok := errors.AsType[*db.NotFoundError](err); ok {
@@ -84,7 +84,7 @@ func (UserRepository) Find(ctx context.Context, id int64) (*domain.User, error) 
 	return &user, nil
 }
 
-func (UserRepository) Delete(ctx context.Context, user *domain.User) error {
+func (Store) Delete(ctx context.Context, user *domain.User) error {
 	if err := model.Delete(ctx, user); err != nil {
 		return fmt.Errorf("remove user: %w", err)
 	}

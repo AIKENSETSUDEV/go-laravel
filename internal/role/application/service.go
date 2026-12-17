@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"app/internal/role/domain"
+	"app/internal/shared"
+	"app/internal/shared/paging"
 )
 
 var slugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
@@ -31,10 +33,10 @@ type RolePage struct {
 
 type Service struct {
 	roles RoleRepository
-	tx    TransactionRunner
+	tx    shared.TransactionRunner
 }
 
-func NewService(roles RoleRepository, tx TransactionRunner) *Service {
+func NewService(roles RoleRepository, tx shared.TransactionRunner) *Service {
 	return &Service{roles: roles, tx: tx}
 }
 
@@ -49,9 +51,7 @@ func (s *Service) List(ctx context.Context) ([]domain.Role, error) {
 
 func (s *Service) ListPage(ctx context.Context, page int, search, roleType string) (RolePage, error) {
 	const perPage = 25
-	if page < 1 {
-		page = 1
-	}
+	page, _ = paging.Normalize(page, perPage)
 
 	var isSystem *bool
 	switch roleType {
@@ -67,7 +67,7 @@ func (s *Service) ListPage(ctx context.Context, page int, search, roleType strin
 	if err != nil {
 		return RolePage{}, fmt.Errorf("list roles page: %w", err)
 	}
-	lastPage := max(1, int((count+perPage-1)/perPage))
+	lastPage := paging.LastPage(count, perPage)
 	if page > lastPage {
 		page = lastPage
 		roles, count, err = s.roles.ListPage(ctx, (page-1)*perPage, perPage, search, isSystem)
@@ -76,23 +76,18 @@ func (s *Service) ListPage(ctx context.Context, page int, search, roleType strin
 		}
 	}
 
-	result := RolePage{
-		Roles:    roles,
-		Page:     page,
-		PerPage:  perPage,
-		LastPage: lastPage,
-		Total:    count,
-		Search:   search,
-		Type:     roleType,
-	}
-	if page > 1 {
-		result.PreviousPage = page - 1
-	}
-	if page < lastPage {
-		result.NextPage = page + 1
-	}
-
-	return result, nil
+	meta := paging.Build(roles, page, perPage, count, search)
+	return RolePage{
+		Roles:        meta.Items,
+		Page:         meta.Page,
+		PerPage:      meta.PerPage,
+		LastPage:     meta.LastPage,
+		Total:        meta.Total,
+		PreviousPage: meta.PreviousPage,
+		NextPage:     meta.NextPage,
+		Search:       meta.Search,
+		Type:         roleType,
+	}, nil
 }
 
 func (s *Service) Create(ctx context.Context, input RoleInput) (*domain.Role, error) {

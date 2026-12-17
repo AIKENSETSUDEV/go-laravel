@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/internal/role/domain"
+	userdomain "app/internal/user/domain"
 )
 
 type RoleRepository struct{}
@@ -129,7 +130,7 @@ func (RoleRepository) RoleForUser(ctx context.Context, userID int64) (string, er
 	slug, err := db.Table("users").WhereEq("id", userID).Value[string](ctx, "role")
 	if err != nil {
 		if _, ok := errors.AsType[*db.NotFoundError](err); ok {
-			return "", domain.ErrUserNotFound
+			return "", userdomain.ErrUserNotFound
 		}
 
 		return "", fmt.Errorf("query user role: %w", err)
@@ -158,7 +159,7 @@ func (RoleRepository) AssignUserRole(ctx context.Context, userID int64, slug str
 		return fmt.Errorf("update user role: %w", err)
 	}
 	if updated == 0 {
-		return domain.ErrUserNotFound
+		return userdomain.ErrUserNotFound
 	}
 
 	return nil

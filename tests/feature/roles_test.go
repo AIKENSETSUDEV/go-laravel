@@ -4,9 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"testing"
-
 	"go.laravel.com/db"
-
 	"app/database/factories"
 	userdomain "app/internal/user/domain"
 	"app/tests"
@@ -169,5 +167,25 @@ func TestLastSuperadminCannotDemoteOrDeleteThemself(t *testing.T) {
 	client.ActingAs(&admin).
 		Delete(fmt.Sprintf("/admin/users/%d", admin.ID)).
 		AssertInvalid("user")
+	client.AssertDatabaseHas("users", db.Values{"id": admin.ID, "role": "superadmin"})
+}
+
+func TestSuperadminCanDeleteAnotherSuperadminWhenNotLast(t *testing.T) {
+	client := tests.New(t)
+	admin := client.Create(factories.User, func(user *userdomain.User) {
+		user.Role = "superadmin"
+	})
+	other := client.Create(factories.User, func(user *userdomain.User) {
+		user.Role = "superadmin"
+	})
+
+	client.ActingAs(&admin).
+		Delete(fmt.Sprintf("/admin/users/%d", other.ID)).
+		AssertRedirect("/admin/users")
+	client.AssertDatabaseMissing("users", db.Values{"id": other.ID})
+
+	client.ActingAs(&admin).
+		Put(fmt.Sprintf("/admin/users/%d/role", admin.ID), url.Values{"role": {"user"}}).
+		AssertInvalid("role")
 	client.AssertDatabaseHas("users", db.Values{"id": admin.ID, "role": "superadmin"})
 }
