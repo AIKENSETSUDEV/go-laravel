@@ -3,11 +3,18 @@ import { useForm } from '@inertiajs/react';
 
 import ActionFeedbackProvider, { actionFailureOptions, useActionFeedback } from '@/components/ActionFeedback';
 import AdminLayout from '@/components/AdminLayout';
+import { useConfirm } from '@/components/ConfirmDialog';
+import { Card, CardBody, CardHeader, PageGrid, Stack, Stat } from '@/components/ui';
+import { COMMON_TIMEZONES } from '@/lib/timezones';
 
 interface SystemSettings {
     id: number;
     system_name: string;
     logo_url: string;
+    color_primary: string;
+    color_secondary: string;
+    color_tertiary: string;
+    timezone: string;
 }
 
 interface Props {
@@ -22,7 +29,20 @@ interface Props {
 interface SettingsForm {
     system_name: string;
     logo_url: string;
+    color_primary: string;
+    color_secondary: string;
+    color_tertiary: string;
+    timezone: string;
 }
+
+const DEFAULTS: SettingsForm = {
+    system_name: '',
+    logo_url: '',
+    color_primary: '#5D87FF',
+    color_secondary: '#2A3547',
+    color_tertiary: '#FFAE1F',
+    timezone: 'UTC',
+};
 
 export default function Dashboard(props: Props) {
     return (
@@ -34,10 +54,15 @@ export default function Dashboard(props: Props) {
 
 function DashboardContent({ user, settings }: Props) {
     const form = useForm<SettingsForm>({
-        system_name: settings?.system_name ?? '',
-        logo_url: settings?.logo_url ?? '',
+        system_name: settings?.system_name ?? DEFAULTS.system_name,
+        logo_url: settings?.logo_url ?? DEFAULTS.logo_url,
+        color_primary: settings?.color_primary ?? DEFAULTS.color_primary,
+        color_secondary: settings?.color_secondary ?? DEFAULTS.color_secondary,
+        color_tertiary: settings?.color_tertiary ?? DEFAULTS.color_tertiary,
+        timezone: settings?.timezone ?? DEFAULTS.timezone,
     });
     const { notify } = useActionFeedback();
+    const confirm = useConfirm();
     const [previewFailed, setPreviewFailed] = useState(false);
 
     useEffect(() => {
@@ -60,15 +85,25 @@ function DashboardContent({ user, settings }: Props) {
         }
     }
 
-    function deleteSettings() {
-        if (!settings || !window.confirm('Remove the current system settings?')) {
+    async function deleteSettings() {
+        if (!settings) {
+            return;
+        }
+
+        const confirmed = await confirm({
+            title: 'Remove system settings?',
+            description: 'Remove the current system settings? Branding and theme colors will reset until you save again.',
+            confirmLabel: 'Remove settings',
+            tone: 'danger',
+        });
+        if (!confirmed) {
             return;
         }
 
         form.delete(`/system-settings/${settings.id}`, {
             ...actionFailureOptions(notify, 'Could not remove system settings. Please try again.'),
             onSuccess: () => {
-                form.setData({ system_name: '', logo_url: '' });
+                form.setData({ ...DEFAULTS });
                 form.clearErrors();
             },
         });
@@ -76,152 +111,231 @@ function DashboardContent({ user, settings }: Props) {
 
     return (
         <AdminLayout active="dashboard" user={user} title="Dashboard">
-            <div className="space-y-8">
-                <section aria-labelledby="overview-heading" className="space-y-5" id="overview">
-                    <div>
-                        <h2 className="text-xl font-semibold" id="overview-heading">
-                            System identity
-                        </h2>
-                        <p className="mt-1 text-sm text-admin-ink-soft">
-                            Review the current application name and configuration status.
-                        </p>
-                    </div>
-                    <dl className="grid border-y border-admin-border sm:grid-cols-2">
-                        <div className="border-b border-admin-border py-4 sm:border-b-0 sm:border-r sm:pr-6">
-                            <dt className="text-sm text-admin-muted">Configuration</dt>
-                            <dd aria-live="polite" className="mt-1 text-base font-semibold">
-                                {settings ? 'Configured' : 'Setup needed'}
-                            </dd>
-                        </div>
-                        <div className="py-4 sm:pl-6">
-                            <dt className="text-sm text-admin-muted">System name</dt>
-                            <dd className="mt-1 break-words text-base font-semibold">
-                                {settings?.system_name || 'Not set'}
-                            </dd>
-                        </div>
-                    </dl>
-                </section>
+            <Stack gap="md">
+                <PageGrid cols={3} id="overview">
+                    <Stat
+                        hint={settings ? 'Ready for branding' : 'Save settings to finish setup'}
+                        label="Configuration"
+                        value={settings ? 'Configured' : 'Setup needed'}
+                    />
+                    <Stat label="System name" value={settings?.system_name || 'Not set'} />
+                    <Stat label="Timezone" value={settings?.timezone || 'UTC'} />
+                </PageGrid>
 
-                <section aria-labelledby="settings-heading" className="space-y-6" id="system-settings">
-                    <div>
-                        <h2 className="text-xl font-semibold" id="settings-heading">
-                            System settings
-                        </h2>
-                        <p className="mt-1 text-sm text-admin-ink-soft">
-                            Set the application name and the logo used across the system.
-                        </p>
-                    </div>
-                    <form
-                        className="grid gap-8 border-t border-admin-border pt-6 lg:grid-cols-[minmax(0,1fr)_18rem]"
-                        onSubmit={saveSettings}
-                    >
-                        <div className="space-y-5">
-                            <label className="block text-sm font-medium text-admin-ink-soft" htmlFor="system-name">
-                                System name
-                                <input
-                                    aria-describedby={form.errors.system_name ? 'system-name-error' : undefined}
-                                    aria-invalid={Boolean(form.errors.system_name)}
-                                    autoComplete="organization"
-                                    className="mt-1.5 min-h-11 w-full rounded-md border border-admin-border-strong bg-admin-raised px-3 py-2 font-normal text-admin-ink outline-none focus-visible:border-admin-accent"
-                                    id="system-name"
-                                    maxLength={255}
-                                    name="system_name"
-                                    onChange={(event) => form.setData('system_name', event.target.value)}
-                                    required
-                                    value={form.data.system_name}
-                                />
-                                <span
-                                    className={`mt-1 block min-h-[1lh] text-sm ${form.errors.system_name ? 'text-admin-error' : 'text-admin-muted'}`}
-                                    id="system-name-error"
-                                    role={form.errors.system_name ? 'alert' : undefined}
-                                >
-                                    {form.errors.system_name ?? ''}
-                                </span>
-                            </label>
-
-                            <label className="block text-sm font-medium text-admin-ink-soft" htmlFor="logo-url">
-                                Logo URL
-                                <input
-                                    aria-describedby={form.errors.logo_url ? 'logo-url-error' : undefined}
-                                    aria-invalid={Boolean(form.errors.logo_url)}
-                                    autoComplete="url"
-                                    className="mt-1.5 min-h-11 w-full rounded-md border border-admin-border-strong bg-admin-raised px-3 py-2 font-normal text-admin-ink outline-none focus-visible:border-admin-accent"
-                                    id="logo-url"
-                                    maxLength={255}
-                                    name="logo_url"
-                                    onChange={(event) => form.setData('logo_url', event.target.value)}
-                                    placeholder="https://example.com/logo.png"
-                                    required
-                                    type="url"
-                                    value={form.data.logo_url}
-                                />
-                                <span
-                                    className={`mt-1 block min-h-[1lh] text-sm ${form.errors.logo_url ? 'text-admin-error' : 'text-admin-muted'}`}
-                                    id="logo-url-error"
-                                    role={form.errors.logo_url ? 'alert' : undefined}
-                                >
-                                    {form.errors.logo_url ?? ''}
-                                </span>
-                            </label>
-
-                            <div className="flex flex-wrap items-center gap-3 pt-1">
-                                <button
-                                    aria-busy={form.processing}
-                                    className="min-h-11 whitespace-nowrap rounded-md bg-admin-accent px-4 py-2 text-sm font-semibold text-admin-accent-ink transition-colors hover:bg-admin-accent/90 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55"
-                                    disabled={form.processing}
-                                    type="submit"
-                                >
-                                    {form.processing ? 'Saving…' : settings ? 'Save changes' : 'Create settings'}
-                                </button>
-                                {settings && (
-                                    <button
-                                        className="min-h-11 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-admin-error transition-colors hover:bg-admin-error-soft focus-visible:outline-2 focus-visible:outline-admin-focus active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55"
-                                        disabled={form.processing}
-                                        onClick={deleteSettings}
-                                        type="button"
+                <Card id="system-settings">
+                    <CardHeader
+                        description="Manage identity, palette, and timezone used across the admin console."
+                        title="System settings"
+                        titleId="settings-heading"
+                    />
+                    <CardBody>
+                    <form className="space-y-8" onSubmit={saveSettings}>
+                        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
+                            <div className="space-y-5">
+                                <label className="block text-sm font-medium text-admin-ink-soft" htmlFor="system-name">
+                                    System name
+                                    <input
+                                        aria-describedby={form.errors.system_name ? 'system-name-error' : undefined}
+                                        aria-invalid={Boolean(form.errors.system_name)}
+                                        autoComplete="organization"
+                                        className="ui-input mt-1.5"
+                                        id="system-name"
+                                        maxLength={255}
+                                        name="system_name"
+                                        onChange={(event) => form.setData('system_name', event.target.value)}
+                                        required
+                                        value={form.data.system_name}
+                                    />
+                                    <span
+                                        className={`mt-1 block min-h-5 text-sm ${form.errors.system_name ? 'text-admin-error' : 'text-admin-muted'}`}
+                                        id="system-name-error"
+                                        role={form.errors.system_name ? 'alert' : undefined}
                                     >
-                                        Remove settings
-                                    </button>
-                                )}
-                                {form.recentlySuccessful && (
-                                    <span className="text-sm text-admin-success" role="status">
-                                        Saved
+                                        {form.errors.system_name ?? ''}
                                     </span>
-                                )}
+                                </label>
+
+                                <label className="block text-sm font-medium text-admin-ink-soft" htmlFor="logo-url">
+                                    Logo URL
+                                    <input
+                                        aria-describedby={form.errors.logo_url ? 'logo-url-error' : undefined}
+                                        aria-invalid={Boolean(form.errors.logo_url)}
+                                        autoComplete="url"
+                                        className="ui-input mt-1.5"
+                                        id="logo-url"
+                                        maxLength={255}
+                                        name="logo_url"
+                                        onChange={(event) => form.setData('logo_url', event.target.value)}
+                                        placeholder="https://example.com/logo.png"
+                                        required
+                                        type="url"
+                                        value={form.data.logo_url}
+                                    />
+                                    <span
+                                        className={`mt-1 block min-h-5 text-sm ${form.errors.logo_url ? 'text-admin-error' : 'text-admin-muted'}`}
+                                        id="logo-url-error"
+                                        role={form.errors.logo_url ? 'alert' : undefined}
+                                    >
+                                        {form.errors.logo_url ?? ''}
+                                    </span>
+                                </label>
+
+                                <label className="block text-sm font-medium text-admin-ink-soft" htmlFor="timezone">
+                                    Timezone
+                                    <select
+                                        aria-describedby={form.errors.timezone ? 'timezone-error' : undefined}
+                                        aria-invalid={Boolean(form.errors.timezone)}
+                                        className="ui-input mt-1.5"
+                                        id="timezone"
+                                        name="timezone"
+                                        onChange={(event) => form.setData('timezone', event.target.value)}
+                                        required
+                                        value={form.data.timezone}
+                                    >
+                                        {COMMON_TIMEZONES.map((zone) => (
+                                            <option key={zone} value={zone}>
+                                                {zone}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <span
+                                        className={`mt-1 block min-h-5 text-sm ${form.errors.timezone ? 'text-admin-error' : 'text-admin-muted'}`}
+                                        id="timezone-error"
+                                        role={form.errors.timezone ? 'alert' : undefined}
+                                    >
+                                        {form.errors.timezone ?? ''}
+                                    </span>
+                                </label>
                             </div>
 
-                            {form.hasErrors && !form.errors.system_name && !form.errors.logo_url && (
-                                <p className="text-sm text-admin-error" role="alert">
-                                    Please review the settings and try again.
+                            <aside className="rounded-xl border border-admin-border bg-admin-canvas/70 p-5">
+                                <h3 className="text-base font-semibold">Brand preview</h3>
+                                <div className="mt-4 flex min-h-36 items-center justify-center rounded-xl border border-dashed border-admin-border-strong bg-admin-surface px-4 py-6">
+                                    {form.data.logo_url && !previewFailed ? (
+                                        <img
+                                            alt={`${form.data.system_name || 'System'} logo preview`}
+                                            className="max-h-24 max-w-full object-contain"
+                                            height="96"
+                                            onError={() => setPreviewFailed(true)}
+                                            src={form.data.logo_url}
+                                            width="160"
+                                        />
+                                    ) : (
+                                        <div className="flex size-16 items-center justify-center rounded-xl bg-admin-accent text-2xl font-bold text-admin-accent-ink shadow-[0_12px_28px_color-mix(in_oklab,var(--color-accent)_35%,transparent)]">
+                                            {form.data.system_name.slice(0, 1).toUpperCase() || 'A'}
+                                        </div>
+                                    )}
+                                </div>
+                                <p className="mt-3 break-words text-sm font-semibold">
+                                    {form.data.system_name || 'Your system name'}
                                 </p>
+                            </aside>
+                        </div>
+
+                        <div className="rounded-xl border border-admin-border bg-admin-canvas/50 p-5">
+                            <h3 className="text-base font-semibold text-admin-ink">Theme colors</h3>
+                            <p className="mt-1 text-sm text-admin-ink-soft">
+                                Primary drives actions, secondary shapes the sidebar, tertiary accents status.
+                            </p>
+                            <div className="mt-5 grid gap-4 sm:grid-cols-3">
+                                {(
+                                    [
+                                        ['color_primary', 'Primary', form.data.color_primary, form.errors.color_primary],
+                                        [
+                                            'color_secondary',
+                                            'Secondary',
+                                            form.data.color_secondary,
+                                            form.errors.color_secondary,
+                                        ],
+                                        [
+                                            'color_tertiary',
+                                            'Tertiary',
+                                            form.data.color_tertiary,
+                                            form.errors.color_tertiary,
+                                        ],
+                                    ] as const
+                                ).map(([key, label, value, error]) => (
+                                    <label key={key} className="block text-sm font-medium text-admin-ink-soft" htmlFor={key}>
+                                        {label}
+                                        <span className="mt-1.5 flex items-center gap-2">
+                                            <input
+                                                aria-label={`${label} color picker`}
+                                                className="size-11 cursor-pointer rounded-xl border border-admin-border-strong bg-transparent p-1"
+                                                onChange={(event) => form.setData(key, event.target.value.toUpperCase())}
+                                                type="color"
+                                                value={value}
+                                            />
+                                            <input
+                                                aria-describedby={error ? `${key}-error` : undefined}
+                                                aria-invalid={Boolean(error)}
+                                                className="ui-input font-mono text-sm uppercase"
+                                                id={key}
+                                                maxLength={7}
+                                                name={key}
+                                                onChange={(event) => form.setData(key, event.target.value.toUpperCase())}
+                                                pattern="#[0-9A-Fa-f]{6}"
+                                                required
+                                                value={value}
+                                            />
+                                        </span>
+                                        <span
+                                            className={`mt-1 block min-h-5 text-sm ${error ? 'text-admin-error' : 'text-admin-muted'}`}
+                                            id={`${key}-error`}
+                                            role={error ? 'alert' : undefined}
+                                        >
+                                            {error ?? ''}
+                                        </span>
+                                    </label>
+                                ))}
+                            </div>
+                            <div className="mt-4 flex flex-wrap gap-2">
+                                <span className="ui-chip" style={{ background: `${form.data.color_primary}22`, color: form.data.color_primary }}>
+                                    Primary
+                                </span>
+                                <span
+                                    className="ui-chip"
+                                    style={{ background: `${form.data.color_secondary}22`, color: form.data.color_secondary }}
+                                >
+                                    Secondary
+                                </span>
+                                <span
+                                    className="ui-chip"
+                                    style={{ background: `${form.data.color_tertiary}22`, color: form.data.color_tertiary }}
+                                >
+                                    Tertiary
+                                </span>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-3">
+                            <button
+                                aria-busy={form.processing}
+                                className="ui-btn ui-btn-primary"
+                                disabled={form.processing}
+                                type="submit"
+                            >
+                                {form.processing ? 'Saving…' : settings ? 'Save changes' : 'Create settings'}
+                            </button>
+                            {settings && (
+                                <button
+                                    className="ui-btn ui-btn-danger"
+                                    disabled={form.processing}
+                                    onClick={deleteSettings}
+                                    type="button"
+                                >
+                                    Remove settings
+                                </button>
+                            )}
+                            {form.recentlySuccessful && (
+                                <span className="text-sm font-medium text-admin-success" role="status">
+                                    Saved
+                                </span>
                             )}
                         </div>
-
-                        <aside className="border-t border-admin-border pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
-                            <h3 className="text-base font-semibold">Brand preview</h3>
-                            <div className="mt-4 flex min-h-36 items-center justify-center border border-admin-border bg-admin-surface px-4 py-6">
-                                {form.data.logo_url && !previewFailed ? (
-                                    <img
-                                        alt={`${form.data.system_name || 'System'} logo preview`}
-                                        className="max-h-24 max-w-full object-contain"
-                                        height="96"
-                                        onError={() => setPreviewFailed(true)}
-                                        src={form.data.logo_url}
-                                        width="160"
-                                    />
-                                ) : (
-                                    <div className="flex size-16 items-center justify-center rounded-md border border-admin-border-strong text-2xl font-semibold text-admin-accent">
-                                        {form.data.system_name.slice(0, 1).toUpperCase() || 'A'}
-                                    </div>
-                                )}
-                            </div>
-                            <p className="mt-3 break-words text-sm font-medium">
-                                {form.data.system_name || 'Your system name'}
-                            </p>
-                        </aside>
                     </form>
-                </section>
-            </div>
+                    </CardBody>
+                </Card>
+            </Stack>
         </AdminLayout>
     );
 }

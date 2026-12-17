@@ -1,8 +1,27 @@
 import { Link, useForm } from '@inertiajs/react';
+import { Check, Trash2 } from 'lucide-react';
 
 import ActionFeedbackProvider, { actionFailureOptions, useActionFeedback } from '@/components/ActionFeedback';
 import AdminLayout from '@/components/AdminLayout';
-import { AdminFilterForm, AdminPagination, AdminTable, AdminTableHeading } from '@/components/AdminTable';
+import { useConfirm } from '@/components/ConfirmDialog';
+import {
+    DataCard,
+    DataCardHeader,
+    DataFilterBar,
+    DataList,
+    DataListItem,
+    DataPagination,
+    DataTable,
+    DataTableHead,
+    EmptyState,
+    Person,
+    RowAction,
+    RowActions,
+    SegmentedControl,
+    Td,
+    Th,
+    Tr,
+} from '@/components/ui';
 
 interface User {
     id: number;
@@ -47,11 +66,23 @@ function usersPageUrl(page: number, search: string, role: string) {
     return `/admin/users?${params.toString()}`;
 }
 
-function UserRow({ target, roles, currentUserID }: { target: User; roles: Role[]; currentUserID: number }) {
+function UserRowVariant({
+    target,
+    roles,
+    currentUserID,
+    variant,
+}: {
+    target: User;
+    roles: Role[];
+    currentUserID: number;
+    variant: 'desktop' | 'mobile';
+}) {
     const roleForm = useForm({ role: target.role });
     const deleteForm = useForm({});
     const { notify } = useActionFeedback();
-    const roleErrorID = `role-error-${target.id}`;
+    const confirm = useConfirm();
+    const roleErrorID = `role-error-${variant}-${target.id}`;
+    const formID = `user-role-${variant}-${target.id}`;
 
     function updateRole(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -61,159 +92,212 @@ function UserRow({ target, roles, currentUserID }: { target: User; roles: Role[]
         );
     }
 
-    function remove() {
-        if (window.confirm(`Delete the account for ${target.name}?`)) {
-            deleteForm.delete(
-                `/admin/users/${target.id}`,
-                actionFailureOptions(notify, `Could not delete ${target.name}. Please try again.`),
-            );
+    async function remove() {
+        const confirmed = await confirm({
+            title: 'Delete user?',
+            description: `Delete the account for ${target.name}? This cannot be undone.`,
+            confirmLabel: 'Delete user',
+            tone: 'danger',
+        });
+        if (!confirmed) {
+            return;
         }
+
+        deleteForm.delete(
+            `/admin/users/${target.id}`,
+            actionFailureOptions(notify, `Could not delete ${target.name}. Please try again.`),
+        );
     }
 
-    return (
-        <tr className="border-t border-admin-border">
-            <th
-                className="sticky left-0 z-10 min-w-56 bg-admin-canvas px-4 py-4 text-left font-medium text-admin-ink"
-                scope="row"
+    const roleControl = (
+        <form className="ui-inline ui-inline-sm ui-inline-center ui-inline-wrap" id={formID} onSubmit={updateRole}>
+            <label className="sr-only" htmlFor={`${formID}-select`}>
+                Role for {target.name}
+            </label>
+            <select
+                aria-describedby={roleForm.errors.role ? roleErrorID : undefined}
+                aria-invalid={Boolean(roleForm.errors.role)}
+                className="ui-input"
+                id={`${formID}-select`}
+                name="role"
+                onChange={(event) => roleForm.setData('role', event.target.value)}
+                value={roleForm.data.role}
             >
-                <span className="block break-words">{target.name}</span>
-                <span className="mt-1 block break-all text-sm font-normal text-admin-muted">{target.email}</span>
-            </th>
-            <td className="min-w-72 px-4 py-3 align-top">
-                <form className="flex items-start gap-2" onSubmit={updateRole}>
-                    <div className="min-w-0 flex-1">
-                        <label className="sr-only" htmlFor={`role-${target.id}`}>
-                            Role for {target.name}
-                        </label>
-                        <select
-                            aria-describedby={roleForm.errors.role ? roleErrorID : undefined}
-                            aria-invalid={Boolean(roleForm.errors.role)}
-                            className="min-h-10 w-full rounded-md border border-admin-border-strong bg-admin-raised px-3 text-sm text-admin-ink outline-none focus-visible:border-admin-accent"
-                            id={`role-${target.id}`}
-                            name="role"
-                            onChange={(event) => roleForm.setData('role', event.target.value)}
-                            value={roleForm.data.role}
-                        >
-                            {roles.map((role) => (
-                                <option key={role.id} value={role.slug}>
-                                    {role.name}
-                                </option>
-                            ))}
-                        </select>
+                {roles.map((role) => (
+                    <option key={role.id} value={role.slug}>
+                        {role.name}
+                    </option>
+                ))}
+            </select>
+            <RowAction
+                aria-busy={roleForm.processing}
+                aria-label={`Assign role for ${target.name}`}
+                disabled={roleForm.processing || roleForm.data.role === target.role}
+                tone="primary"
+                type="submit"
+            >
+                <Check size={16} strokeWidth={1.75} />
+                <span className="hidden sm:inline">{roleForm.processing ? 'Saving…' : 'Assign'}</span>
+            </RowAction>
+        </form>
+    );
+
+    const deleteAction = (
+        <RowActions>
+            <RowAction
+                aria-label={
+                    target.id === currentUserID ? 'Cannot delete current user' : `Delete ${target.name}`
+                }
+                disabled={target.id === currentUserID || deleteForm.processing}
+                onClick={remove}
+                tone="danger"
+            >
+                <Trash2 size={16} strokeWidth={1.75} />
+                <span className="hidden sm:inline">
+                    {target.id === currentUserID ? 'Current' : deleteForm.processing ? 'Deleting…' : 'Delete'}
+                </span>
+            </RowAction>
+        </RowActions>
+    );
+
+    if (variant === 'mobile') {
+        return (
+            <DataListItem>
+                <div className="ui-data-list-row">
+                    <div className="ui-data-list-meta">
+                        <Person meta={target.email} name={target.name} />
+                        <div className="ui-data-list-line">{roleControl}</div>
                         {roleForm.errors.role && (
-                            <span className="mt-1 block text-sm text-admin-error" id={roleErrorID} role="alert">
+                            <span className="text-sm text-admin-error" id={roleErrorID} role="alert">
                                 {roleForm.errors.role}
                             </span>
                         )}
                     </div>
-                    <button
-                        aria-busy={roleForm.processing}
-                        className="min-h-10 shrink-0 whitespace-nowrap rounded-md border border-admin-border-strong px-3 text-sm font-medium text-admin-ink transition-colors hover:bg-admin-surface focus-visible:outline-2 focus-visible:outline-admin-focus active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55"
-                        disabled={roleForm.processing || roleForm.data.role === target.role}
-                        type="submit"
-                    >
-                        {roleForm.processing ? 'Saving…' : 'Assign'}
-                    </button>
-                </form>
-            </td>
-            <td className="sticky right-0 z-10 min-w-36 bg-admin-canvas px-4 py-3 text-right">
-                <button
-                    className="min-h-10 whitespace-nowrap rounded-md px-3 text-sm font-medium text-admin-error transition-colors hover:bg-admin-error-soft focus-visible:outline-2 focus-visible:outline-admin-focus active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55"
-                    disabled={target.id === currentUserID || deleteForm.processing}
-                    onClick={remove}
-                    type="button"
-                >
-                    {target.id === currentUserID ? 'Current account' : deleteForm.processing ? 'Deleting…' : 'Delete'}
-                </button>
-            </td>
-        </tr>
+                    {deleteAction}
+                </div>
+            </DataListItem>
+        );
+    }
+
+    return (
+        <Tr>
+            <Td as="th" className="min-w-52" sticky="left">
+                <Person meta={target.email} name={target.name} />
+            </Td>
+            <Td className="min-w-64">
+                {roleControl}
+                {roleForm.errors.role && (
+                    <span className="mt-1 block text-sm text-admin-error" id={roleErrorID} role="alert">
+                        {roleForm.errors.role}
+                    </span>
+                )}
+            </Td>
+            <Td align="right" className="min-w-28" sticky="right">
+                {deleteAction}
+            </Td>
+        </Tr>
     );
 }
 
 export default function UsersPage({ user, users, roles }: Props) {
     return (
         <ActionFeedbackProvider>
-            <AdminLayout active="users" user={user} title="Users">
-                <section aria-labelledby="users-heading">
-                    <div className="flex flex-col gap-2 px-4 pb-5 sm:flex-row sm:items-end sm:justify-between sm:px-6">
-                        <div>
-                            <h2 className="text-xl font-semibold" id="users-heading">
-                                User directory
-                            </h2>
-                            <p className="mt-1 text-sm text-admin-ink-soft">
-                                Search accounts by name or email, then narrow by role.
-                            </p>
-                        </div>
-                        <p className="text-sm text-admin-muted">{users.total} users</p>
-                    </div>
-                    <AdminFilterForm
-                        action="/admin/users"
-                        clearHref="/admin/users"
-                        hasFilters={Boolean(users.search || users.role)}
-                        key={`${users.search}|${users.role}`}
-                        search={users.search}
-                        searchLabel="Search users"
-                    >
-                        <label className="min-w-48 text-sm font-medium text-admin-ink-soft">
-                            Role
-                            <select
-                                className="mt-1.5 min-h-11 w-full rounded-md border border-admin-border-strong bg-admin-raised px-3 py-2 text-admin-ink outline-none focus-visible:border-admin-accent"
-                                defaultValue={users.role}
-                                name="role"
-                            >
-                                <option value="">All roles</option>
-                                {roles.map((role) => (
-                                    <option key={role.id} value={role.slug}>
-                                        {role.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-                    </AdminFilterForm>
-                    <AdminTable label="User records">
-                        <thead className="bg-admin-surface">
-                            <tr>
-                                <AdminTableHeading className="sticky left-0 z-20 min-w-56 bg-admin-surface">
-                                    User
-                                </AdminTableHeading>
-                                <AdminTableHeading>Role</AdminTableHeading>
-                                <AdminTableHeading className="sticky right-0 z-20 min-w-36 bg-admin-surface text-right">
-                                    Actions
-                                </AdminTableHeading>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {users.users.map((target) => (
-                                <UserRow key={target.id} currentUserID={user.id} roles={roles} target={target} />
-                            ))}
-                            {users.users.length === 0 && (
-                                <tr className="border-t border-admin-border">
-                                    <td className="px-4 py-10 text-center text-sm text-admin-ink-soft" colSpan={3}>
-                                        <p>No users match these filters.</p>
-                                        <Link
-                                            className="mt-2 inline-flex min-h-10 items-center rounded-md px-3 font-medium text-admin-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-admin-focus"
-                                            href="/admin/users"
-                                        >
-                                            Clear filters
-                                        </Link>
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </AdminTable>
-                    <AdminPagination
-                        currentPage={users.page}
-                        hrefForPage={(page) => usersPageUrl(page, users.search, users.role)}
-                        itemsOnPage={users.users.length}
-                        label="User"
-                        lastPage={users.last_page}
-                        nextPage={users.next_page}
-                        pageSize={users.per_page}
-                        previousPage={users.previous_page}
-                        total={users.total}
-                    />
-                </section>
-            </AdminLayout>
+            <UsersContent roles={roles} user={user} users={users} />
         </ActionFeedbackProvider>
+    );
+}
+
+function UsersContent({ user, users, roles }: Props) {
+    const roleSegments = [
+        { href: usersPageUrl(1, users.search, ''), label: 'All', active: users.role === '' },
+        ...roles.map((role) => ({
+            href: usersPageUrl(1, users.search, role.slug),
+            label: role.name,
+            active: users.role === role.slug,
+        })),
+    ];
+
+    return (
+        <AdminLayout active="users" user={user} title="Users">
+            <DataCard>
+                <DataCardHeader title="Users" titleId="users-heading" total={users.total}>
+                    <SegmentedControl label="Filter by role" options={roleSegments} />
+                </DataCardHeader>
+                <DataFilterBar
+                    action="/admin/users"
+                    clearHref="/admin/users"
+                    hasFilters={Boolean(users.search || users.role)}
+                    key={`${users.search}|${users.role}`}
+                    search={users.search}
+                    searchLabel="Search users"
+                >
+                    <input name="role" type="hidden" value={users.role} />
+                </DataFilterBar>
+
+                {users.users.length === 0 ? (
+                    <EmptyState
+                        action={
+                            <Link className="ui-btn ui-btn-ghost text-admin-accent" href="/admin/users">
+                                Clear filters
+                            </Link>
+                        }
+                        description="Try another search or clear filters."
+                        title="No users match these filters."
+                    />
+                ) : (
+                    <>
+                        <div className="ui-data-desktop">
+                            <DataTable label="User records">
+                                <DataTableHead>
+                                    <Th className="min-w-52" sticky="left">
+                                        Assigned
+                                    </Th>
+                                    <Th>Role</Th>
+                                    <Th align="right" className="min-w-28" sticky="right">
+                                        Actions
+                                    </Th>
+                                </DataTableHead>
+                                <tbody>
+                                    {users.users.map((target) => (
+                                        <UserRowVariant
+                                            key={target.id}
+                                            currentUserID={user.id}
+                                            roles={roles}
+                                            target={target}
+                                            variant="desktop"
+                                        />
+                                    ))}
+                                </tbody>
+                            </DataTable>
+                        </div>
+                        <div className="ui-data-mobile">
+                            <DataList label="User records">
+                                {users.users.map((target) => (
+                                    <UserRowVariant
+                                        key={`m-${target.id}`}
+                                        currentUserID={user.id}
+                                        roles={roles}
+                                        target={target}
+                                        variant="mobile"
+                                    />
+                                ))}
+                            </DataList>
+                        </div>
+                    </>
+                )}
+
+                <DataPagination
+                    currentPage={users.page}
+                    hrefForPage={(page) => usersPageUrl(page, users.search, users.role)}
+                    itemsOnPage={users.users.length}
+                    label="User"
+                    lastPage={users.last_page}
+                    nextPage={users.next_page}
+                    pageSize={users.per_page}
+                    previousPage={users.previous_page}
+                    total={users.total}
+                />
+            </DataCard>
+        </AdminLayout>
     );
 }

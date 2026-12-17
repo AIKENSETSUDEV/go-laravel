@@ -149,8 +149,12 @@ func TestRegularUsersCannotAccessAdminFeatures(t *testing.T) {
 	client.ActingAs(&user).Get("/admin/users").AssertStatus(403)
 	client.ActingAs(&user).Get("/admin/roles").AssertStatus(403)
 	client.ActingAs(&user).Post("/system-settings", url.Values{
-		"system_name": {"Not allowed"},
-		"logo_url":    {"https://example.com/logo.png"},
+		"system_name":     {"Not allowed"},
+		"logo_url":        {"https://example.com/logo.png"},
+		"color_primary":   {"#5D87FF"},
+		"color_secondary": {"#2A3547"},
+		"color_tertiary":  {"#FFAE1F"},
+		"timezone":        {"UTC"},
 	}).AssertStatus(403)
 	client.AssertDatabaseEmpty("system_settings")
 }

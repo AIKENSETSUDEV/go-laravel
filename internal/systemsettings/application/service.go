@@ -11,8 +11,12 @@ import (
 )
 
 type SystemSettingsInput struct {
-	SystemName string
-	LogoURL    string
+	SystemName     string
+	LogoURL        string
+	ColorPrimary   string
+	ColorSecondary string
+	ColorTertiary  string
+	Timezone       string
 }
 
 type Service struct {
@@ -39,10 +43,14 @@ func (s *Service) Create(ctx context.Context, input SystemSettingsInput) (*domai
 
 	now := date.Now(ctx)
 	setting := &domain.SystemSettings{
-		SystemName: input.SystemName,
-		LogoURL:    input.LogoURL,
-		CreatedAt:  now,
-		UpdatedAt:  now,
+		SystemName:     input.SystemName,
+		LogoURL:        input.LogoURL,
+		ColorPrimary:   input.ColorPrimary,
+		ColorSecondary: input.ColorSecondary,
+		ColorTertiary:  input.ColorTertiary,
+		Timezone:       input.Timezone,
+		CreatedAt:      now,
+		UpdatedAt:      now,
 	}
 	if err := s.store.Create(ctx, setting); err != nil {
 		return nil, fmt.Errorf("create system settings: %w", err)
@@ -71,6 +79,10 @@ func (s *Service) Update(ctx context.Context, id int64, input SystemSettingsInpu
 	}
 	setting.SystemName = input.SystemName
 	setting.LogoURL = input.LogoURL
+	setting.ColorPrimary = input.ColorPrimary
+	setting.ColorSecondary = input.ColorSecondary
+	setting.ColorTertiary = input.ColorTertiary
+	setting.Timezone = input.Timezone
 	setting.UpdatedAt = date.Now(ctx)
 
 	if err := s.store.Save(ctx, setting); err != nil {
@@ -96,12 +108,35 @@ func (s *Service) Delete(ctx context.Context, id int64) error {
 func normalize(input SystemSettingsInput) (SystemSettingsInput, error) {
 	input.SystemName = strings.TrimSpace(input.SystemName)
 	input.LogoURL = strings.TrimSpace(input.LogoURL)
+	input.ColorPrimary = strings.ToUpper(strings.TrimSpace(input.ColorPrimary))
+	input.ColorSecondary = strings.ToUpper(strings.TrimSpace(input.ColorSecondary))
+	input.ColorTertiary = strings.ToUpper(strings.TrimSpace(input.ColorTertiary))
+	input.Timezone = strings.TrimSpace(input.Timezone)
+
+	if input.ColorPrimary == "" {
+		input.ColorPrimary = domain.DefaultColorPrimary
+	}
+	if input.ColorSecondary == "" {
+		input.ColorSecondary = domain.DefaultColorSecondary
+	}
+	if input.ColorTertiary == "" {
+		input.ColorTertiary = domain.DefaultColorTertiary
+	}
+	if input.Timezone == "" {
+		input.Timezone = domain.DefaultTimezone
+	}
 
 	if input.SystemName == "" {
 		return SystemSettingsInput{}, domain.ErrSystemNameRequired
 	}
 	if input.LogoURL == "" {
 		return SystemSettingsInput{}, domain.ErrLogoURLRequired
+	}
+	if !domain.ValidHexColor(input.ColorPrimary) || !domain.ValidHexColor(input.ColorSecondary) || !domain.ValidHexColor(input.ColorTertiary) {
+		return SystemSettingsInput{}, domain.ErrInvalidColor
+	}
+	if !domain.ValidTimezone(input.Timezone) {
+		return SystemSettingsInput{}, domain.ErrInvalidTimezone
 	}
 
 	return input, nil

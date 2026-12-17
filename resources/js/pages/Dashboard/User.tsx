@@ -18,15 +18,15 @@ export default function UserDashboard({ user }: Props) {
     });
 
     return (
-        <main className="flex min-h-screen items-center justify-center bg-slate-50 px-6 py-12 text-slate-900">
-            <section className="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-8 shadow-sm sm:p-10">
-                <p className="text-sm font-semibold text-indigo-600">Your workspace</p>
-                <h1 className="mt-3 text-3xl font-semibold tracking-tight">Welcome, {user.name}</h1>
-                <p className="mt-3 text-slate-600">
+        <main className="auth-app ui-atmosphere flex min-h-screen items-center justify-center px-6 py-12 text-admin-ink">
+            <section className="ui-fade-up ui-panel w-full max-w-xl p-8 sm:p-10">
+                <span className="ui-chip">Your workspace</span>
+                <h1 className="mt-4 text-3xl text-admin-ink sm:text-4xl">Welcome, {user.name}</h1>
+                <p className="mt-3 text-admin-ink-soft">
                     You are signed in as {user.email}. Contact a superadmin if you need additional access.
                 </p>
                 <button
-                    className="mt-8 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
+                    className="ui-btn ui-btn-primary mt-8"
                     disabled={mutation.isPending}
                     onClick={() => mutation.mutate()}
                     type="button"
@@ -34,7 +34,7 @@ export default function UserDashboard({ user }: Props) {
                     {mutation.isPending ? 'Logging out…' : 'Log out'}
                 </button>
                 {mutation.isError && (
-                    <p className="mt-4 text-sm text-red-600" role="alert">
+                    <p className="mt-4 rounded-lg bg-admin-error-soft px-3 py-2 text-sm text-admin-error" role="alert">
                         {mutation.error.message}
                     </p>
                 )}

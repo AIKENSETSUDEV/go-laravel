@@ -7,7 +7,7 @@ const queryClient = new QueryClient();
 void createInertiaApp({
     serverHead: true,
     progress: {
-        color: '#F53003',
+        color: '#5D87FF',
     },
     withApp: (app) => <QueryClientProvider client={queryClient}>{app}</QueryClientProvider>,
 });

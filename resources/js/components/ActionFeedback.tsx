@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { usePage } from '@inertiajs/react';
 import type { UseFormSubmitOptions } from '@inertiajs/core';
 
+import { ConfirmProvider } from '@/components/ConfirmDialog';
+
 type Tone = 'success' | 'error';
 
 interface Notice {
@@ -104,25 +106,33 @@ export default function ActionFeedbackProvider({ children }: PropsWithChildren) 
 
     const toneClasses =
         notice?.tone === 'error'
-            ? 'border-admin-error/30 bg-admin-raised text-admin-error'
-            : 'border-admin-success/30 bg-admin-raised text-admin-success';
+            ? 'border-admin-error/25 bg-admin-surface text-admin-error'
+            : 'border-admin-success/25 bg-admin-surface text-admin-success';
 
     return (
         <FeedbackContext.Provider value={{ notify }}>
+            <ConfirmProvider>
             {children}
             {notice && (
                 <div
-                    className={`fixed right-4 top-4 z-[500] flex w-[min(26rem,calc(100%_-_2rem))] items-start gap-3 rounded-md border px-4 py-3 ${toneClasses}`}
+                    className={`ui-fade-up fixed right-4 top-4 z-[500] flex w-[min(26rem,calc(100%_-_2rem))] items-start gap-3 rounded-xl border px-4 py-3 shadow-[var(--shadow-float)] ${toneClasses}`}
                     role={notice.tone === 'error' ? 'alert' : 'status'}
                     aria-live={notice.tone === 'error' ? 'assertive' : 'polite'}
                 >
-                    <span className="shrink-0 text-sm font-semibold">
-                        {notice.tone === 'error' ? 'Error' : 'Saved'}
-                    </span>
-                    <p className="min-w-0 flex-1 text-sm font-medium">{notice.message}</p>
+                    <span
+                        className={`mt-0.5 size-2.5 shrink-0 rounded-full ${
+                            notice.tone === 'error' ? 'bg-admin-error' : 'bg-admin-success'
+                        }`}
+                    />
+                    <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-admin-muted">
+                            {notice.tone === 'error' ? 'Error' : 'Saved'}
+                        </p>
+                        <p className="mt-0.5 text-sm font-medium text-admin-ink">{notice.message}</p>
+                    </div>
                     <button
                         aria-label="Dismiss notification"
-                        className="flex size-11 shrink-0 items-center justify-center rounded-md text-lg leading-5 text-admin-ink-soft transition-colors hover:bg-admin-surface hover:text-admin-ink focus-visible:outline-2 focus-visible:outline-admin-focus active:translate-y-px"
+                        className="ui-btn ui-btn-ghost size-10 min-h-10 shrink-0 px-0 text-lg leading-5"
                         onClick={() => setNotice(null)}
                         type="button"
                     >
@@ -130,6 +140,7 @@ export default function ActionFeedbackProvider({ children }: PropsWithChildren) 
                     </button>
                 </div>
             )}
+            </ConfirmProvider>
         </FeedbackContext.Provider>
     );
 }

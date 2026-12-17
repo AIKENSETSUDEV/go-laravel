@@ -1,8 +1,35 @@
 import { Link, useForm } from '@inertiajs/react';
+import { Pencil, Save, Trash2, X } from 'lucide-react';
+import { useState } from 'react';
 
 import ActionFeedbackProvider, { actionFailureOptions, useActionFeedback } from '@/components/ActionFeedback';
 import AdminLayout from '@/components/AdminLayout';
-import { AdminFilterForm, AdminPagination, AdminTable, AdminTableHeading } from '@/components/AdminTable';
+import { useConfirm } from '@/components/ConfirmDialog';
+import {
+    Badge,
+    Button,
+    Card,
+    CardBody,
+    CardHeader,
+    DataCard,
+    DataCardHeader,
+    DataFilterBar,
+    DataList,
+    DataListItem,
+    DataPagination,
+    DataTable,
+    DataTableHead,
+    EmptyState,
+    Person,
+    RowAction,
+    RowActions,
+    SegmentedControl,
+    Stack,
+    Td,
+    TextField,
+    Th,
+    Tr,
+} from '@/components/ui';
 
 interface Role {
     id: number;
@@ -50,109 +77,253 @@ function rolesPageUrl(page: number, search: string, type: string) {
     return `/admin/roles?${params.toString()}`;
 }
 
-function RoleRow({ role }: { role: Role }) {
-    const form = useForm({ name: role.name, description: role.description });
-    const { notify } = useActionFeedback();
-    const formID = `role-form-${role.id}`;
-    const nameErrorID = `${formID}-name-error`;
-    const descriptionErrorID = `${formID}-description-error`;
+function RoleActions({
+    role,
+    editing,
+    processing,
+    onEdit,
+    onCancel,
+    onRemove,
+    formId,
+}: {
+    role: Role;
+    editing: boolean;
+    processing: boolean;
+    onEdit: () => void;
+    onCancel: () => void;
+    onRemove: () => void;
+    formId?: string;
+}) {
+    if (role.is_system) {
+        return null;
+    }
 
-    function update(event: React.FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        form.put(
-            `/admin/roles/${role.id}`,
-            actionFailureOptions(notify, `Could not update the ${role.name} role. Please try again.`),
+    if (editing) {
+        return (
+            <RowActions>
+                <RowAction
+                    aria-busy={processing}
+                    aria-label={`Save ${role.name}`}
+                    disabled={processing}
+                    form={formId}
+                    tone="primary"
+                    type="submit"
+                >
+                    <Save size={16} strokeWidth={1.75} />
+                    <span className="hidden sm:inline">{processing ? 'Saving…' : 'Save'}</span>
+                </RowAction>
+                <RowAction aria-label="Cancel edit" disabled={processing} onClick={onCancel} tone="secondary">
+                    <X size={16} strokeWidth={1.75} />
+                    <span className="hidden sm:inline">Cancel</span>
+                </RowAction>
+            </RowActions>
         );
     }
 
-    function remove() {
-        if (window.confirm(`Delete the ${role.name} role?`)) {
-            form.delete(
-                `/admin/roles/${role.id}`,
-                actionFailureOptions(notify, `Could not delete the ${role.name} role. Please try again.`),
-            );
+    return (
+        <RowActions>
+            <RowAction aria-label={`Edit ${role.name}`} onClick={onEdit} tone="secondary">
+                <Pencil size={16} strokeWidth={1.75} />
+                <span className="hidden sm:inline">Edit</span>
+            </RowAction>
+            <RowAction aria-label={`Delete ${role.name}`} disabled={processing} onClick={onRemove} tone="danger">
+                <Trash2 size={16} strokeWidth={1.75} />
+                <span className="hidden sm:inline">Delete</span>
+            </RowAction>
+        </RowActions>
+    );
+}
+
+function RoleRowVariant({ role, variant }: { role: Role; variant: 'desktop' | 'mobile' }) {
+    const [editing, setEditing] = useState(false);
+    const form = useForm({ name: role.name, description: role.description });
+    const { notify } = useActionFeedback();
+    const confirm = useConfirm();
+    const formID = `role-form-${variant}-${role.id}`;
+    const nameErrorID = `${formID}-name-error`;
+    const descriptionErrorID = `${formID}-description-error`;
+
+    function startEdit() {
+        form.setData({ name: role.name, description: role.description });
+        form.clearErrors();
+        setEditing(true);
+    }
+
+    function cancelEdit() {
+        form.setData({ name: role.name, description: role.description });
+        form.clearErrors();
+        setEditing(false);
+    }
+
+    function update(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        form.put(`/admin/roles/${role.id}`, {
+            ...actionFailureOptions(notify, `Could not update the ${role.name} role. Please try again.`),
+            onSuccess: () => setEditing(false),
+        });
+    }
+
+    async function remove() {
+        const confirmed = await confirm({
+            title: 'Delete role?',
+            description: `Delete the ${role.name} role? Users assigned to it will need another role.`,
+            confirmLabel: 'Delete role',
+            tone: 'danger',
+        });
+        if (!confirmed) {
+            return;
         }
+
+        form.delete(
+            `/admin/roles/${role.id}`,
+            actionFailureOptions(notify, `Could not delete the ${role.name} role. Please try again.`),
+        );
+    }
+
+    const typeBadge = (
+        <Badge tone={role.is_system ? 'system' : 'custom'}>{role.is_system ? 'System' : 'Custom'}</Badge>
+    );
+
+    const actions = (
+        <RoleActions
+            editing={editing}
+            formId={formID}
+            onCancel={cancelEdit}
+            onEdit={startEdit}
+            onRemove={remove}
+            processing={form.processing}
+            role={role}
+        />
+    );
+
+    if (variant === 'mobile') {
+        return (
+            <DataListItem>
+                <div className="ui-data-list-row">
+                    <div className="ui-data-list-meta">
+                        {editing ? (
+                            <form className="ui-stack ui-stack-sm w-full" id={formID} onSubmit={update}>
+                                <input
+                                    aria-describedby={form.errors.name ? nameErrorID : undefined}
+                                    className="ui-input"
+                                    disabled={form.processing}
+                                    maxLength={100}
+                                    name="name"
+                                    onChange={(event) => form.setData('name', event.target.value)}
+                                    required
+                                    value={form.data.name}
+                                />
+                                <input
+                                    aria-describedby={form.errors.description ? descriptionErrorID : undefined}
+                                    className="ui-input"
+                                    disabled={form.processing}
+                                    maxLength={1000}
+                                    name="description"
+                                    onChange={(event) => form.setData('description', event.target.value)}
+                                    value={form.data.description}
+                                />
+                                {(form.errors.name || form.errors.description) && (
+                                    <div className="text-sm text-admin-error">
+                                        {form.errors.name && (
+                                            <span className="block" id={nameErrorID} role="alert">
+                                                {form.errors.name}
+                                            </span>
+                                        )}
+                                        {form.errors.description && (
+                                            <span className="block" id={descriptionErrorID} role="alert">
+                                                {form.errors.description}
+                                            </span>
+                                        )}
+                                    </div>
+                                )}
+                            </form>
+                        ) : (
+                            <>
+                                <Person meta={role.slug} name={role.name} />
+                                <p className="text-sm text-admin-ink-soft">{role.description || '—'}</p>
+                            </>
+                        )}
+                        <div className="ui-data-list-line">{typeBadge}</div>
+                    </div>
+                    {actions}
+                </div>
+            </DataListItem>
+        );
     }
 
     return (
-        <tr className="border-t border-admin-border">
-            <th
-                className="sticky left-0 z-10 min-w-56 bg-admin-canvas px-4 py-4 text-left align-top font-medium text-admin-ink"
-                scope="row"
-            >
-                <form className="space-y-1" id={formID} onSubmit={update}>
-                    <label className="sr-only" htmlFor={`${formID}-name`}>
-                        Name for {role.name}
-                    </label>
-                    <input
-                        aria-describedby={form.errors.name ? nameErrorID : undefined}
-                        aria-invalid={Boolean(form.errors.name)}
-                        className="min-h-10 w-full rounded-md border border-admin-border-strong bg-admin-raised px-3 text-sm font-medium text-admin-ink outline-none focus-visible:border-admin-accent disabled:cursor-not-allowed disabled:opacity-55"
-                        disabled={role.is_system || form.processing}
-                        id={`${formID}-name`}
-                        maxLength={100}
-                        name="name"
-                        onChange={(event) => form.setData('name', event.target.value)}
-                        required
-                        value={form.data.name}
-                    />
-                    {form.errors.name && (
-                        <span className="block text-sm text-admin-error" id={nameErrorID} role="alert">
-                            {form.errors.name}
+        <>
+            <Tr>
+                <Td as="th" className="min-w-52" sticky="left">
+                    {editing ? (
+                        <form id={formID} onSubmit={update}>
+                            <label className="sr-only" htmlFor={`${formID}-name`}>
+                                Name for {role.name}
+                            </label>
+                            <input
+                                aria-describedby={form.errors.name ? nameErrorID : undefined}
+                                aria-invalid={Boolean(form.errors.name)}
+                                className="ui-input"
+                                disabled={form.processing}
+                                id={`${formID}-name`}
+                                maxLength={100}
+                                name="name"
+                                onChange={(event) => form.setData('name', event.target.value)}
+                                required
+                                value={form.data.name}
+                            />
+                        </form>
+                    ) : (
+                        <Person meta={role.slug} name={role.name} />
+                    )}
+                </Td>
+                <Td>
+                    {editing ? (
+                        <>
+                            <label className="sr-only" htmlFor={`${formID}-description`}>
+                                Description for {role.name}
+                            </label>
+                            <input
+                                aria-describedby={form.errors.description ? descriptionErrorID : undefined}
+                                aria-invalid={Boolean(form.errors.description)}
+                                className="ui-input"
+                                disabled={form.processing}
+                                form={formID}
+                                id={`${formID}-description`}
+                                maxLength={1000}
+                                name="description"
+                                onChange={(event) => form.setData('description', event.target.value)}
+                                value={form.data.description}
+                            />
+                        </>
+                    ) : (
+                        <span className="cell-clamp" title={role.description || undefined}>
+                            {role.description || '—'}
                         </span>
                     )}
-                </form>
-                <span className="mt-1 block break-all text-sm font-normal text-admin-muted">{role.slug}</span>
-            </th>
-            <td className="min-w-72 px-4 py-3 align-top">
-                <label className="sr-only" htmlFor={`${formID}-description`}>
-                    Description for {role.name}
-                </label>
-                <input
-                    aria-describedby={form.errors.description ? descriptionErrorID : undefined}
-                    aria-invalid={Boolean(form.errors.description)}
-                    className="min-h-10 w-full rounded-md border border-admin-border-strong bg-admin-raised px-3 text-sm text-admin-ink outline-none focus-visible:border-admin-accent disabled:cursor-not-allowed disabled:opacity-55"
-                    disabled={role.is_system || form.processing}
-                    form={formID}
-                    id={`${formID}-description`}
-                    maxLength={1000}
-                    name="description"
-                    onChange={(event) => form.setData('description', event.target.value)}
-                    value={form.data.description}
-                />
-                {form.errors.description && (
-                    <span className="mt-1 block text-sm text-admin-error" id={descriptionErrorID} role="alert">
-                        {form.errors.description}
-                    </span>
-                )}
-            </td>
-            <td className="whitespace-nowrap px-4 py-3 align-top text-sm text-admin-ink-soft">
-                {role.is_system ? 'System role' : 'Custom role'}
-            </td>
-            <td className="sticky right-0 z-10 min-w-44 bg-admin-canvas px-4 py-3 text-right align-top">
-                <div className="flex items-center justify-end gap-1">
-                    <button
-                        aria-busy={form.processing}
-                        className="min-h-10 whitespace-nowrap rounded-md px-3 text-sm font-medium text-admin-accent transition-colors hover:bg-admin-accent-soft focus-visible:outline-2 focus-visible:outline-admin-focus active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55"
-                        disabled={role.is_system || form.processing}
-                        form={formID}
-                        type="submit"
-                    >
-                        {form.processing ? 'Saving…' : 'Save'}
-                    </button>
-                    {!role.is_system && (
-                        <button
-                            className="min-h-10 whitespace-nowrap rounded-md px-3 text-sm font-medium text-admin-error transition-colors hover:bg-admin-error-soft focus-visible:outline-2 focus-visible:outline-admin-focus active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55"
-                            disabled={form.processing}
-                            onClick={remove}
-                            type="button"
-                        >
-                            Delete
-                        </button>
-                    )}
-                </div>
-            </td>
-        </tr>
+                </Td>
+                <Td>{typeBadge}</Td>
+                <Td align="right" className="min-w-32" sticky="right">
+                    {actions}
+                </Td>
+            </Tr>
+            {editing && (form.errors.name || form.errors.description) && (
+                <tr>
+                    <td className="!whitespace-normal px-4 pb-3 text-sm text-admin-error" colSpan={4}>
+                        {form.errors.name && (
+                            <span className="block" id={nameErrorID} role="alert">
+                                {form.errors.name}
+                            </span>
+                        )}
+                        {form.errors.description && (
+                            <span className="block" id={descriptionErrorID} role="alert">
+                                {form.errors.description}
+                            </span>
+                        )}
+                    </td>
+                </tr>
+            )}
+        </>
     );
 }
 
@@ -176,108 +347,79 @@ function RolesContent({ user, roles }: Props) {
         });
     }
 
+    const typeSegments = [
+        { href: rolesPageUrl(1, roles.search, ''), label: 'All', active: roles.type === '' },
+        { href: rolesPageUrl(1, roles.search, 'system'), label: 'System', active: roles.type === 'system' },
+        { href: rolesPageUrl(1, roles.search, 'custom'), label: 'Custom', active: roles.type === 'custom' },
+    ];
+
     return (
         <AdminLayout active="roles" user={user} title="Roles">
-            <div className="space-y-8">
-                <section aria-labelledby="create-role-heading">
-                    <div className="px-4 pb-5 sm:px-6">
-                        <h2 className="text-xl font-semibold" id="create-role-heading">
-                            Create a role
-                        </h2>
-                        <p className="mt-1 text-sm text-admin-ink-soft">
-                            Only the reserved superadmin role grants admin access.
-                        </p>
-                    </div>
-                    <form
-                        className="grid gap-4 border-y border-admin-border px-4 py-5 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1fr_1fr_1.5fr_auto] lg:items-end"
-                        onSubmit={create}
-                    >
-                        <label className="block text-sm font-medium text-admin-ink-soft" htmlFor="role-name">
-                            Name
-                            <input
-                                aria-describedby={form.errors.name ? 'create-role-name-error' : undefined}
-                                aria-invalid={Boolean(form.errors.name)}
-                                className="mt-1.5 min-h-11 w-full rounded-md border border-admin-border-strong bg-admin-raised px-3 py-2 font-normal text-admin-ink outline-none focus-visible:border-admin-accent"
+            <Stack gap="md">
+                <Card>
+                    <CardHeader
+                        description="Only the reserved superadmin role grants admin access."
+                        title="Create a role"
+                        titleId="create-role-heading"
+                    />
+                    <CardBody>
+                        <form
+                            className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)_auto] xl:items-start"
+                            onSubmit={create}
+                        >
+                            <TextField
+                                error={form.errors.name}
                                 id="role-name"
+                                label="Name"
                                 maxLength={100}
                                 name="name"
                                 onChange={(event) => form.setData('name', event.target.value)}
                                 required
                                 value={form.data.name}
                             />
-                            <span
-                                className={`mt-1 block min-h-[1lh] text-sm ${form.errors.name ? 'text-admin-error' : 'text-admin-muted'}`}
-                                id="create-role-name-error"
-                                role={form.errors.name ? 'alert' : undefined}
-                            >
-                                {form.errors.name ?? ''}
-                            </span>
-                        </label>
-                        <label className="block text-sm font-medium text-admin-ink-soft" htmlFor="role-slug">
-                            Slug
-                            <input
-                                aria-describedby={form.errors.slug ? 'create-role-slug-error' : undefined}
-                                aria-invalid={Boolean(form.errors.slug)}
-                                className="mt-1.5 min-h-11 w-full rounded-md border border-admin-border-strong bg-admin-raised px-3 py-2 font-normal text-admin-ink outline-none focus-visible:border-admin-accent"
+                            <TextField
+                                error={form.errors.slug}
                                 id="role-slug"
+                                label="Slug"
                                 maxLength={100}
                                 name="slug"
                                 onChange={(event) => form.setData('slug', event.target.value)}
                                 required
                                 value={form.data.slug}
                             />
-                            <span
-                                className={`mt-1 block min-h-[1lh] text-sm ${form.errors.slug ? 'text-admin-error' : 'text-admin-muted'}`}
-                                id="create-role-slug-error"
-                                role={form.errors.slug ? 'alert' : undefined}
-                            >
-                                {form.errors.slug ?? ''}
-                            </span>
-                        </label>
-                        <label className="block text-sm font-medium text-admin-ink-soft" htmlFor="role-description">
-                            Description
-                            <input
-                                aria-describedby={form.errors.description ? 'create-role-description-error' : undefined}
-                                aria-invalid={Boolean(form.errors.description)}
-                                className="mt-1.5 min-h-11 w-full rounded-md border border-admin-border-strong bg-admin-raised px-3 py-2 font-normal text-admin-ink outline-none focus-visible:border-admin-accent"
+                            <TextField
+                                error={form.errors.description}
                                 id="role-description"
+                                label="Description"
                                 maxLength={1000}
                                 name="description"
                                 onChange={(event) => form.setData('description', event.target.value)}
                                 value={form.data.description}
                             />
-                            <span
-                                className={`mt-1 block min-h-[1lh] text-sm ${form.errors.description ? 'text-admin-error' : 'text-admin-muted'}`}
-                                id="create-role-description-error"
-                                role={form.errors.description ? 'alert' : undefined}
-                            >
-                                {form.errors.description ?? ''}
-                            </span>
-                        </label>
-                        <button
-                            aria-busy={form.processing}
-                            className="min-h-11 whitespace-nowrap rounded-md bg-admin-accent px-4 py-2 text-sm font-semibold text-admin-accent-ink transition-colors hover:bg-admin-accent/90 focus-visible:outline-2 focus-visible:outline-admin-focus active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55 sm:col-span-2 lg:col-span-1"
-                            disabled={form.processing}
-                            type="submit"
-                        >
-                            {form.processing ? 'Creating…' : 'Create role'}
-                        </button>
-                    </form>
-                </section>
+                            <div className="flex flex-col sm:col-span-2 xl:col-span-1">
+                                <span aria-hidden className="invisible text-sm font-medium">
+                                    Action
+                                </span>
+                                <Button
+                                    aria-busy={form.processing}
+                                    className="mt-1.5"
+                                    disabled={form.processing}
+                                    tone="primary"
+                                    type="submit"
+                                >
+                                    {form.processing ? 'Creating…' : 'Create role'}
+                                </Button>
+                                <span aria-hidden className="mt-1 block min-h-5" />
+                            </div>
+                        </form>
+                    </CardBody>
+                </Card>
 
-                <section aria-labelledby="roles-heading">
-                    <div className="flex flex-col gap-2 px-4 pb-5 sm:flex-row sm:items-end sm:justify-between sm:px-6">
-                        <div>
-                            <h2 className="text-xl font-semibold" id="roles-heading">
-                                Role directory
-                            </h2>
-                            <p className="mt-1 text-sm text-admin-ink-soft">
-                                Search role names, slugs, or descriptions.
-                            </p>
-                        </div>
-                        <p className="text-sm text-admin-muted">{roles.total} roles</p>
-                    </div>
-                    <AdminFilterForm
+                <DataCard>
+                    <DataCardHeader title="Roles" titleId="roles-heading" total={roles.total}>
+                        <SegmentedControl label="Filter by role type" options={typeSegments} />
+                    </DataCardHeader>
+                    <DataFilterBar
                         action="/admin/roles"
                         clearHref="/admin/roles"
                         hasFilters={Boolean(roles.search || roles.type)}
@@ -285,52 +427,51 @@ function RolesContent({ user, roles }: Props) {
                         search={roles.search}
                         searchLabel="Search roles"
                     >
-                        <label className="min-w-48 text-sm font-medium text-admin-ink-soft">
-                            Role type
-                            <select
-                                className="mt-1.5 min-h-11 w-full rounded-md border border-admin-border-strong bg-admin-raised px-3 py-2 text-admin-ink outline-none focus-visible:border-admin-accent"
-                                defaultValue={roles.type}
-                                name="type"
-                            >
-                                <option value="">All roles</option>
-                                <option value="system">System roles</option>
-                                <option value="custom">Custom roles</option>
-                            </select>
-                        </label>
-                    </AdminFilterForm>
-                    <AdminTable label="Role records">
-                        <thead className="bg-admin-surface">
-                            <tr>
-                                <AdminTableHeading className="sticky left-0 z-20 min-w-56 bg-admin-surface">
-                                    Role
-                                </AdminTableHeading>
-                                <AdminTableHeading>Description</AdminTableHeading>
-                                <AdminTableHeading>Type</AdminTableHeading>
-                                <AdminTableHeading className="sticky right-0 z-20 min-w-44 bg-admin-surface text-right">
-                                    Actions
-                                </AdminTableHeading>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {roles.roles.map((role) => (
-                                <RoleRow key={role.id} role={role} />
-                            ))}
-                            {roles.roles.length === 0 && (
-                                <tr className="border-t border-admin-border">
-                                    <td className="px-4 py-10 text-center text-sm text-admin-ink-soft" colSpan={4}>
-                                        <p>No roles match these filters.</p>
-                                        <Link
-                                            className="mt-2 inline-flex min-h-10 items-center rounded-md px-3 font-medium text-admin-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-admin-focus"
-                                            href="/admin/roles"
-                                        >
-                                            Clear filters
-                                        </Link>
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </AdminTable>
-                    <AdminPagination
+                        <input name="type" type="hidden" value={roles.type} />
+                    </DataFilterBar>
+
+                    {roles.roles.length === 0 ? (
+                        <EmptyState
+                            action={
+                                <Link className="ui-btn ui-btn-ghost text-admin-accent" href="/admin/roles">
+                                    Clear filters
+                                </Link>
+                            }
+                            description="Try another search or clear filters."
+                            title="No roles match these filters."
+                        />
+                    ) : (
+                        <>
+                            <div className="ui-data-desktop">
+                                <DataTable label="Role records">
+                                    <DataTableHead>
+                                        <Th className="min-w-52" sticky="left">
+                                            Role
+                                        </Th>
+                                        <Th>Description</Th>
+                                        <Th>Type</Th>
+                                        <Th align="right" className="min-w-32" sticky="right">
+                                            Actions
+                                        </Th>
+                                    </DataTableHead>
+                                    <tbody>
+                                        {roles.roles.map((role) => (
+                                            <RoleRowVariant key={role.id} role={role} variant="desktop" />
+                                        ))}
+                                    </tbody>
+                                </DataTable>
+                            </div>
+                            <div className="ui-data-mobile">
+                                <DataList label="Role records">
+                                    {roles.roles.map((role) => (
+                                        <RoleRowVariant key={`m-${role.id}`} role={role} variant="mobile" />
+                                    ))}
+                                </DataList>
+                            </div>
+                        </>
+                    )}
+
+                    <DataPagination
                         currentPage={roles.page}
                         hrefForPage={(page) => rolesPageUrl(page, roles.search, roles.type)}
                         itemsOnPage={roles.roles.length}
@@ -341,8 +482,8 @@ function RolesContent({ user, roles }: Props) {
                         previousPage={roles.previous_page}
                         total={roles.total}
                     />
-                </section>
-            </div>
+                </DataCard>
+            </Stack>
         </AdminLayout>
     );
 }

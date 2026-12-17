@@ -54,8 +54,14 @@ func Options() laravel.Options {
 }
 
 func share(r *web.Request) (inertia.Props, error) {
+	system, err := services.From(r).SystemSettings.Get(r)
+	if err != nil {
+		return nil, err
+	}
+
 	return inertia.Props{
 		"name":   config.From(r).App.Name,
 		"status": r.Session().Get("status"),
+		"system": system,
 	}, nil
 }
